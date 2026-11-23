@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPRAWDZIAN 2 – Mapa Polski</title>
+    <link rel="icon" href="https://winterforest.mielon.eu/assets/favicon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --ui-height: 60px;
+            --ui-spacing: 20px;
+            --elastic-bezier: cubic-bezier(0.68, -0.6, 0.32, 1.6);
+            --snap-bezier: cubic-bezier(0.19, 1, 0.22, 1);
+            --anim-speed: 0.35s;
+            --accent-cyan: #00f2ff;
+            --accent-red: #ff0055;
+            --accent-green: #059669;
+            --text-muted: #a0a0b0;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Outfit', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            color: #fff;
+            background: radial-gradient(circle at 50% -20%, #121225 0%, #000000 100%);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .liquid-glass, .btn, .option-bead {
+            --glass-x: 76%;
+            --glass-y: 0%;
+            --glass-sheen: 0.075;
+            --glass-glint: 0.28;
+            --glass-tint: rgb(16 20 30 / 0.25);
+            background:
+                radial-gradient(ellipse at var(--glass-x) var(--glass-y), rgb(236 247 255 / var(--glass-sheen)), transparent 65%),
+                linear-gradient(150deg, rgb(255 255 255 / 0.035), transparent 40%, rgb(160 195 250 / 0.045)),
+                var(--glass-tint);
+            border: 1px solid rgb(205 224 255 / 0.14);
+            box-shadow:
+                inset 0 1px 4px rgb(214 234 255 / 0.09),
+                inset 0 -3px 12px rgb(0 0 0 / 0.16),
+                0 10px 36px rgb(0 0 0 / 0.38);
+        }
+
+        .liquid-glass {
+            --glass-blur: 4px;
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.28);
+            backdrop-filter: blur(var(--glass-blur)) saturate(1.28);
+            backdrop-filter: var(--glass-lens,) blur(var(--glass-blur)) saturate(1.28);
+            border-radius: 24px;
+        }
+
+        .liquid-glass::after, .btn::after, .option-bead::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            padding: 1.5px;
+            border-radius: inherit;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at var(--glass-x) var(--glass-y), rgb(245 251 255 / var(--glass-glint)), transparent 51%),
+                conic-gradient(from -12deg, rgb(223 239 255 / 0.08), rgb(244 250 255 / 0.47) 13%,
+                    rgb(191 214 249 / 0.05) 33%, rgb(194 210 255 / 0.09) 44%,
+                    rgb(231 242 255 / 0.40) 61%, rgb(165 196 245 / 0.06) 85%, rgb(223 239 255 / 0.08));
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+        }
+
+        :is(.liquid-glass, .btn, .option-bead):active {
+            --glass-sheen: 0.22;
+            --glass-glint: 0.72;
+        }
+
+        @media (hover: hover) {
+            :is(#game-bar, #lang-morph, .btn, .option-bead):hover {
+                --glass-sheen: 0.17;
+                --glass-glint: 0.62;
+            }
+        }
+
+        .glass-filters {
+            position: absolute;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+
+        .top-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 0;
+            z-index: 500;
+        }
+
+        #game-bar-wrapper {
+            position: absolute;
+            top: var(--ui-spacing);
+            left: var(--ui-spacing);
+            height: var(--ui-height);
+            display: flex;
+        }
+
+        #game-bar {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 0 25px;
+            border-radius: 50px;
+            pointer-events: auto;
+            transform: translateY(-150%);
+            transition: transform 0.6s var(--elastic-bezier);
+            width: auto;
+            white-space: nowrap;
+            overflow: hidden;
+            will-change: width;
+        }
+
+        #game-bar.visible {
+            transform: translateY(0);
+        }
+
+        #game-bar.animating-width {
+            transition: width 0.3s var(--snap-bezier);
+        }
+
+        .task-group {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .task-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .target-country {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 15px rgba(0, 242, 255, 0.4);
+        }
+
+        .progress-pill {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+        }
+
+        #lang-wrapper {
+            position: absolute;
+            top: var(--ui-spacing);
+            right: var(--ui-spacing);
+            z-index: 2000;
+            pointer-events: auto;
+        }
+
+        #lang-morph {
+            width: var(--ui-height);
+            height: var(--ui-height);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+            cursor: pointer;
+            transition:
+                width var(--anim-speed) var(--elastic-bezier),
+                height var(--anim-speed) var(--elastic-bezier),
+                border-radius var(--anim-speed) var(--elastic-bezier),
+                box-shadow 0.3s;
+        }
+
+        #lang-morph.expanded {
+            width: 150px;
+            height: 126px;
+            border-radius: 22px;
+            --glass-tint: rgb(17 22 32 / 0.51);
+            --glass-blur: 7px;
+            cursor: default;
+        }
+
+        .morph-icon {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: var(--ui-height);
+            height: var(--ui-height);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.4rem;
+            font-weight: 700;
+            transition: opacity 0.15s, transform 0.3s var(--elastic-bezier);
+            pointer-events: none;
+        }
+
+        #lang-morph.expanded .morph-icon {
+            opacity: 0;
+            transform: scale(0.5) rotate(90deg);
+        }
+
+        .morph-content {
+            opacity: 0;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            gap: 6px;
+            transform: translateY(10px);
+            transition: opacity 0.2s ease 0.1s, transform 0.3s var(--elastic-bezier) 0.1s;
+            pointer-events: none;
+        }
+
+        #lang-morph.expanded .morph-content {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .lang-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 12px;
+            border-radius: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: 500;
+            font-size: 0.95rem;
+            color: #ddd;
+        }
+
+        .lang-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+            padding-left: 16px;
+        }
+
+        .lang-btn.active {
+            background: rgba(0, 242, 255, 0.2);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.15);
+            border: 1px solid rgba(0, 242, 255, 0.3);
+        }
+
+        @media (max-width: 600px) {
+            :root {
+                --ui-height: 50px;
+                --ui-spacing: 15px;
+            }
+            #game-bar-wrapper {
+                right: 80px;
+                width: auto;
+                display: block;
+            }
+            #game-bar {
+                max-width: 100%;
+                padding: 0 15px;
+                gap: 10px;
+            }
+            .task-label {
+                display: none;
+            }
+            .target-country {
+                font-size: 1.1rem;
+            }
+            .progress-pill {
+                padding: 4px 10px;
+                font-size: 0.8rem;
+            }
+            #lang-wrapper {
+                right: 15px;
+                top: 15px;
+            }
+            #lang-morph.expanded {
+                transform-origin: top right;
+            }
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 2, 5, 0.56);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+            padding: 20px;
+        }
+
+        .overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 450px;
+            padding: 35px;
+            text-align: center;
+            transform: translateY(40px) scale(0.95);
+            transition: transform 0.5s var(--elastic-bezier);
+            --glass-tint: rgb(16 21 32 / 0.56);
+            --glass-blur: 7px;
+        }
+
+        @media (prefers-reduced-transparency: reduce) {
+            .liquid-glass, #lang-morph.expanded {
+                --glass-tint: #151923;
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+            }
+        }
+
+        .overlay.active .card {
+            transform: translateY(0) scale(1);
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin: 0 0 10px 0;
+            background: linear-gradient(180deg, #fff, #889);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.2));
+        }
+
+        .btn {
+            width: 100%;
+            padding: 18px;
+            margin-bottom: 12px;
+            border-radius: 18px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1rem;
+            font-weight: 500;
+            color: white;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+            box-shadow: inset 0 1px 5px rgb(224 238 255 / 0.09), 0 5px 15px rgb(0 0 0 / 0.24);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: inset 0 1px 5px rgb(224 238 255 / 0.13), 0 10px 25px rgb(0 0 0 / 0.34);
+            border-color: rgb(230 242 255 / 0.3);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            --glass-tint: rgb(37 99 235 / 0.27);
+        }
+
+        .btn-hard {
+            --glass-tint: rgb(225 29 72 / 0.27);
+        }
+        
+        .btn-practice {
+            --glass-tint: rgb(16 185 129 / 0.26);
+        }
+
+        .btn-restart {
+            --glass-tint: rgb(5 150 105 / 0.28);
+            margin-top: 20px;
+        }
+
+        .quiz-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 25px;
+        }
+
+        .option-bead {
+            --glass-tint: rgb(255 255 255 / 0.035);
+            position: relative;
+            padding: 18px;
+            border-radius: 16px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .option-bead:hover {
+            border-color: var(--accent-cyan);
+            transform: scale(1.02);
+        }
+
+        .option-bead.correct {
+            background: var(--accent-cyan);
+            color: #000;
+            border-color: white;
+            box-shadow: 0 0 25px var(--accent-cyan);
+        }
+
+        .option-bead.wrong {
+            background: var(--accent-red);
+            border-color: white;
+            opacity: 0.6;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            outline: none;
+            font-size: 1rem;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-submit {
+            padding: 0 20px;
+            border-radius: 14px;
+            border: none;
+            background: var(--accent-cyan);
+            color: #000;
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        :root {
+            --accent-gold: #ffce78;
+        }
+
+        [hidden] { display: none !important; }
+        button, select { font-family: inherit; }
+        :is(button, select, a, .region-shape):focus-visible {
+            outline: 2px solid var(--accent-cyan);
+            outline-offset: 3px;
+        }
+
+        #map-container {
+            position: absolute;
+            z-index: 1;
+            inset: 84px 14px var(--map-bottom, 56px);
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            container-type: size;
+            background: radial-gradient(ellipse at center, #111c30 0%, transparent 68%);
+        }
+
+        #map-sheet {
+            position: relative;
+            width: min(95cqw, 107cqh);
+            aspect-ratio: 1000 / 880;
+        }
+
+        #poland-map, #map-points {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #map-points { pointer-events: none; }
+
+        .region-shape {
+            fill: url(#land-fill);
+            stroke: #536578;
+            stroke-width: 1.15px;
+            vector-effect: non-scaling-stroke;
+            fill-rule: evenodd;
+        }
+
+        [data-interactive] { cursor: pointer; }
+
+        .region-shape[data-interactive]:hover, .region-shape[data-interactive]:focus-visible {
+            fill: #335469;
+            stroke: #a1c9da;
+        }
+
+        .region-shape.is-done { fill: #173f3b; }
+        .region-shape.is-correct { fill: #17646b; stroke: #8ffbff; stroke-width: 2px; }
+        .region-shape.is-wrong { fill: #652c45; stroke: #ff94b4; stroke-width: 2px; }
+
+        .region-name {
+            paint-order: stroke;
+            stroke: #0e1726;
+            stroke-width: 5px;
+            stroke-linejoin: round;
+            fill: #cfdfeb;
+            font-size: 19px;
+            font-weight: 700;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+
+        .map-point {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            display: grid;
+            place-items: center;
+            min-width: 26px;
+            height: 26px;
+            padding: 0 5px;
+            border-radius: 50px;
+            border: 1px solid #9decff;
+            background: #23394d;
+            color: #fff;
+            box-shadow: 0 0 0 3px #091422b3, 0 0 14px #4dbed657;
+            font-weight: 700;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        .map-point:hover, .map-point:focus-visible, .map-point.is-correct {
+            background: var(--accent-cyan);
+            border-color: white;
+            color: #021620;
+            z-index: 2;
+        }
+
+        .map-point.is-wrong { background: #a42755; border-color: #ff93b6; z-index: 1; }
+        .map-point.study-point { min-width: 15px; width: 15px; height: 15px; padding: 0; }
+        .map-point:disabled { cursor: default; }
+        .map-point:disabled:not(.is-correct, .is-wrong):hover { background: #23394d; border-color: #9decff; }
+
+        #game-bar-wrapper { right: calc(var(--ui-height) + 3 * var(--ui-spacing)); height: auto; }
+        #game-bar { height: auto; min-height: var(--ui-height); box-sizing: border-box; padding-block: 8px; }
+        .task-group { min-width: 0; }
+        .target-country { white-space: normal; line-height: 1.2; overflow-wrap: anywhere; }
+        .progress-pill { flex-shrink: 0; }
+
+        .morph-icon {
+            border: 0;
+            appearance: none;
+            background: none;
+            color: inherit;
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        #lang-morph.expanded .morph-icon { visibility: hidden; }
+        .lang-btn { background: transparent; border: 1px solid transparent; text-align: left; }
+
+        .overlay { box-sizing: border-box; overflow: auto; }
+        .overlay .card { box-sizing: border-box; max-width: 522px; max-height: 100%; overflow: auto; }
+        .screen-icon { font-size: 3.8rem; margin-bottom: 8px; line-height: 1.15; }
+        .screen-subtitle { color: var(--text-muted); margin: 0 0 22px; }
+        .subject-picker { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+        .subject-picker button, .text-button, #study-list {
+            border: 1px solid rgb(206 228 255 / 0.2);
+            border-radius: 12px;
+            padding: 7px 10px;
+            color: #edf4fd;
+            background: rgb(162 195 230 / 0.09);
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .subject-picker button[aria-pressed="true"] {
+            color: #c3fcff;
+            border-color: rgb(80 227 245 / 0.6);
+            background: rgb(55 178 211 / 0.23);
+        }
+
+        .subject-picker button:hover, .text-button:hover { border-color: #90c3da; }
+        .subject-info, .data-sources { color: var(--text-muted); font-size: 0.86rem; }
+        .subject-info { min-height: 2.6em; margin: 10px 0 14px; }
+        .data-sources { margin: 0; }
+        .data-sources a, #map-footer a, #study-details a { color: inherit; }
+
+        #answer-panel, #study-panel {
+            position: absolute;
+            z-index: 400;
+            bottom: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            box-sizing: border-box;
+            width: min(650px, calc(100% - 28px));
+            max-height: 43dvh;
+            overflow: auto;
+            padding: 13px 16px;
+            text-align: center;
+            --glass-tint: rgb(19 26 42 / 0.86);
+        }
+
+        @media (prefers-reduced-transparency: reduce) {
+            #answer-panel, #study-panel { --glass-tint: #151923; }
+        }
+
+        .map-instruction { margin: 0; }
+        #point-options { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+        #point-options:not(:empty) { margin-top: 7px; }
+        #point-options button { min-width: 43px; }
+        .answer-actions { margin-top: 8px; }
+        .answer-actions .btn { width: auto; min-width: 112px; padding: 9px 20px; margin: 0; }
+        .answer-feedback { margin: 8px 0 0; font-weight: 700; }
+        .answer-feedback.good { color: #9ff5cf; }
+        .answer-feedback.missed { color: #ffd19b; }
+
+        #study-list { margin-top: 8px; max-width: 100%; background: #202d40; }
+        #study-details { margin-top: 8px; text-wrap: pretty; }
+        #study-details p { margin: 5px 0; color: #bdcddd; }
+        #study-details a { font-size: 0.84rem; color: #9aebf2; }
+        #study-details strong { color: var(--accent-cyan); }
+
+        #typed-answer .input-group { margin-top: 9px; }
+        #typed-answer input { min-width: 0; }
+        #hint-button { margin-top: 6px; }
+        #hint-text { margin: 6px 0 0; color: var(--accent-gold); overflow-wrap: anywhere; }
+
+        #map-footer {
+            position: absolute;
+            z-index: 450;
+            bottom: 9px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: #9dacc2;
+            font-size: 0.78rem;
+            pointer-events: none;
+        }
+
+        #map-footer > * { pointer-events: auto; }
+        #return-menu { position: relative; border-radius: 50px; }
+        #capital-title, #summary-title { margin: 0 0 12px; font-size: 1.85rem; }
+        #capital-question { color: #c9d6e7; }
+        #summary-stats p { display: flex; justify-content: space-between; gap: 14px; margin: 0; padding: 9px 0; border-bottom: 1px solid #ffffff19; }
+        #summary-stats b { color: var(--accent-cyan); }
+        #missed-section { margin-top: 12px; text-align: left; }
+        #missed-section summary { cursor: pointer; color: #cad9e9; }
+        #missed-list { margin: 10px 0; padding-left: 22px; }
+        #missed-list li { margin-bottom: 6px; }
+        #play-again { margin-top: 10px; }
+
+        @media (max-width: 600px) {
+            #game-bar-wrapper { right: 76px; }
+            #game-bar { padding: 6px 10px 6px 12px; gap: 6px; }
+            .task-group { flex-direction: column; gap: 2px; }
+            .task-label { display: block; font-size: 0.56rem; }
+            .target-country { font-size: 0.92rem; }
+            .progress-pill { font-size: 0.72rem; padding: 3px 6px; }
+            #map-container { top: 104px; inset-inline: 5px; }
+            #map-sheet { width: min(96cqw, 110cqh); }
+            .region-name { font-size: 23px; }
+            .map-point { min-width: 28px; height: 28px; }
+            .overlay { padding: 14px; }
+            .overlay .card { padding: 22px 16px; }
+            h1 { font-size: 2.25rem; }
+            .screen-icon { font-size: 2.9rem; }
+            #answer-panel, #study-panel { padding: 9px 10px; }
+            .quiz-grid { gap: 8px; }
+            .option-bead { padding: 12px 8px; }
+        }
+    </style>
+</head>
+<body>
+    <main id="map-container" aria-label="Mapa Polski">
+        <div id="map-sheet">
+            <svg id="poland-map" viewBox="0 0 1000 880" aria-label="Granice województw">
+                <defs>
+                    <linearGradient id="land-fill" x2="0.18" y2="1">
+                        <stop stop-color="#23364d" />
+                        <stop offset="1" stop-color="#141e32" />
+                    </linearGradient>
+                </defs>
+                <g id="region-layer"></g>
+                <g id="region-labels" aria-hidden="true"></g>
+            </svg>
+            <div id="map-points"></div>
+        </div>
+    </main>
+
+    <header class="top-layer">
+        <div id="game-bar-wrapper">
+            <div id="game-bar" class="liquid-glass" aria-live="polite">
+                <div class="task-group">
+                    <span class="task-label" id="task-category"></span>
+                    <span id="target-name" class="target-country"></span>
+                </div>
+                <div class="progress-pill" id="progress-counter"></div>
+            </div>
+        </div>
+        <div id="lang-wrapper">
+            <div id="lang-morph" class="liquid-glass">
+                <button type="button" class="morph-icon" id="language-toggle" aria-label="Zmień język / Change language"
+                    aria-expanded="false" aria-controls="language-options">🌐</button>
+                <div class="morph-content" id="language-options" inert>
+                    <button type="button" class="lang-btn" data-language="pl">🇵🇱 Polski</button>
+                    <button type="button" class="lang-btn" data-language="en">🇬🇧 English</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <section id="study-panel" class="liquid-glass hidden" aria-label="Trening / Practice">
+        <div id="study-topics" class="subject-picker"></div>
+        <select id="study-list" aria-label="Wybierz na mapie / Choose on the map"></select>
+        <div id="study-details" aria-live="polite"></div>
+    </section>
+
+    <section id="answer-panel" class="liquid-glass hidden" aria-label="Odpowiedź / Answer">
+        <p id="map-instruction" class="map-instruction"></p>
+        <div id="point-options"></div>
+        <div id="name-form-slot"></div>
+        <p id="map-feedback" class="answer-feedback hidden" aria-live="polite"></p>
+        <div class="answer-actions">
+            <button class="text-button" type="button" id="skip-map" data-text="skip">Nie wiem</button>
+            <button class="btn btn-primary hidden" type="button" id="next-map" data-text="next">Dalej</button>
+        </div>
+    </section>
+
+    <footer id="map-footer" class="hidden">
+        <a href="https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/" target="_blank" rel="noopener" data-text="borders">Granice: GUGiK · PRG</a>
+        <button class="text-button liquid-glass" type="button" id="return-menu" data-text="menu">Menu</button>
+    </footer>
+
+    <section id="start-screen" class="overlay active">
+        <div class="card liquid-glass">
+            <div class="screen-icon" aria-hidden="true">🌍</div>
+            <h1>SPRAWDZIAN 2</h1>
+            <p class="screen-subtitle" data-text="subtitle">Mapa Polski</p>
+            <div class="subject-picker" id="subject-picker" role="group" aria-label="Temat / Topic"></div>
+            <p id="subject-info" class="subject-info" aria-live="polite"></p>
+            <button class="btn btn-primary" type="button" data-mode="normal" data-text="normal">Tryb Normalny</button>
+            <button class="btn btn-hard" type="button" data-mode="hard" data-text="hard">Tryb Trudny</button>
+            <button class="btn btn-practice" type="button" data-mode="practice" data-text="practice">Tryb Treningowy</button>
+            <p class="data-sources"><a href="https://ppn.gov.pl/lista-parkow-narodowych" target="_blank" rel="noopener" data-text="parkSource">Polskie Parki Narodowe</a>
+                · <a href="https://whc.unesco.org/en/statesparties/pl/" target="_blank" rel="noopener" data-text="unescoSource">Lista UNESCO</a></p>
+        </div>
+    </section>
+
+    <section id="quiz-modal" class="overlay" inert aria-labelledby="capital-title">
+        <div class="card liquid-glass">
+            <h2 id="capital-title" data-text="capital">Stolica województwa</h2>
+            <p id="capital-question"></p>
+            <div id="capital-options" class="quiz-grid"></div>
+            <div id="capital-form-slot"></div>
+            <p id="capital-feedback" class="answer-feedback hidden" aria-live="polite"></p>
+            <div class="answer-actions">
+                <button class="text-button" type="button" id="skip-capital" data-text="skip">Nie wiem</button>
+                <button class="btn btn-primary hidden" type="button" id="next-capital" data-text="next">Dalej</button>
+            </div>
+        </div>
+    </section>
+
+    <form id="typed-answer" class="hidden">
+        <div class="input-group">
+            <input type="text" id="hard-input" aria-label="Odpowiedź / Answer" autocomplete="off" spellcheck="false" maxlength="200" required>
+            <button class="btn-submit" type="submit" data-text="check">Sprawdź</button>
+        </div>
+        <button class="text-button" id="hint-button" type="button" data-text="hint">Podpowiedź</button>
+        <p id="hint-text" class="hidden" aria-live="polite"></p>
+    </form>
+
+    <section id="summary-screen" class="overlay" inert aria-labelledby="summary-title">
+        <div class="card liquid-glass">
+            <div class="screen-icon" aria-hidden="true">🏆</div>
+            <h2 id="summary-title" data-text="complete">Koniec sesji</h2>
+            <div id="summary-stats"></div>
+            <details id="missed-section" class="hidden">
+                <summary data-text="review">Sprawdź błędy</summary>
+                <ul id="missed-list"></ul>
+            </details>
+            <button class="btn btn-restart hidden" type="button" id="retry" data-text="retry">Powtórz błędy</button>
+            <button class="btn btn-primary" type="button" id="play-again" data-text="menu">Menu</button>
+        </div>
+    </section>
+
+    <!-- Granice GUGiK/PRG, uproszczone do skali quizu. -->
+    <script type="application/json" id="region-data">{"features":[{"properties":{"JPT_KOD_JE":"32","JPT_NAZWA_":"zachodniopomorskie"},"geometry":{"type":"Polygon","coordinates":[[[16.6985,54.5701],[16.5225,54.5407],[16.4322,54.4881],[16.2731,54.3573],[16.1616,54.2959],[16.0888,54.2717],[15.5488,54.1906],[15.4955,54.1687],[15.2845,54.1485],[14.7262,54.0245],[14.5034,53.9655],[14.4024,53.9194],[14.3163,53.9157],[14.2804,53.9376],[14.2726,53.9242],[14.2268,53.9304],[14.1924,53.9121],[14.2058,53.9106],[14.2124,53.8674],[14.2837,53.7724],[14.267,53.7535],[14.2668,53.6987],[14.2837,53.6826],[14.2708,53.6668],[14.2848,53.6587],[14.2839,53.6344],[14.3169,53.6181],[14.3139,53.5654],[14.3026,53.5534],[14.3269,53.5038],[14.3507,53.496],[14.3581,53.4573],[14.3713,53.4564],[14.3733,53.4089],[14.3949,53.3757],[14.3903,53.3537],[14.4154,53.3244],[14.4068,53.3087],[14.4212,53.2761],[14.4452,53.2744],[14.4496,53.2595],[14.4059,53.2107],[14.3773,53.2018],[14.3663,53.172],[14.3873,53.1424],[14.3454,53.0517],[14.259,53.003],[14.1437,52.9614],[14.1616,52.8881],[14.1234,52.8361],[14.2175,52.8169],[14.2804,52.7737],[14.3525,52.7507],[14.4356,52.68],[14.517,52.639],[14.564,52.6247],[14.6289,52.6599],[14.6726,52.6373],[14.722,52.6326],[14.7492,52.6444],[14.7501,52.6653],[14.7916,52.6971],[14.7938,52.758],[14.8644,52.7912],[14.851,52.8281],[14.8733,52.8338],[14.8657,52.8473],[14.8945,52.8353],[14.9198,52.8468],[14.8905,52.8607],[14.9095,52.8873],[14.9783,52.8661],[14.9908,52.8425],[15.0391,52.861],[15.0718,52.8306],[15.3327,52.8993],[15.292,52.9328],[15.2878,52.958],[15.3599,52.9442],[15.4197,52.9833],[15.5469,53.0145],[15.588,52.9811],[15.6333,52.9764],[15.6919,52.9982],[15.7416,52.991],[15.7701,53.0002],[15.778,53.0152],[15.7624,53.0256],[15.802,53.0441],[15.7824,53.0611],[15.8216,53.0652],[15.8115,53.0844],[15.86,53.0937],[15.8482,53.1152],[15.8753,53.1211],[15.9818,53.1096],[15.9967,53.0829],[15.9897,53.0563],[15.9625,53.0414],[16.0835,53.0145],[16.1378,53.0137],[16.2709,53.0492],[16.3169,53.0367],[16.3161,53.0512],[16.3642,53.0822],[16.346,53.1124],[16.3906,53.131],[16.3992,53.1637],[16.4248,53.1486],[16.4727,53.1699],[16.4996,53.1633],[16.5396,53.2014],[16.5291,53.2138],[16.5564,53.2213],[16.5594,53.2332],[16.6257,53.2086],[16.6346,53.2199],[16.625,53.2264],[16.6345,53.2278],[16.6226,53.239],[16.6447,53.2556],[16.6353,53.2604],[16.6578,53.2666],[16.6513,53.2806],[16.7134,53.3016],[16.6368,53.3285],[16.6235,53.3462],[16.5626,53.353],[16.5363,53.376],[16.5257,53.3672],[16.4751,53.3881],[16.4442,53.4522],[16.4639,53.4573],[16.4362,53.4606],[16.4541,53.4884],[16.4901,53.4703],[16.652,53.487],[16.6956,53.5183],[16.722,53.5221],[16.7192,53.5455],[16.7278,53.5673],[16.7464,53.5757],[16.7423,53.6002],[16.7582,53.6241],[16.8138,53.6308],[16.8261,53.6434],[16.8491,53.6272],[16.8664,53.6503],[16.8922,53.6559],[16.8773,53.7191],[16.8577,53.7471],[16.9307,53.7772],[16.9482,53.8051],[16.9095,53.8018],[16.9086,53.8214],[16.8728,53.8296],[16.8726,53.8686],[16.9763,53.8798],[16.9821,53.9049],[16.9349,53.9142],[16.8623,53.9509],[16.876,53.9521],[16.8768,53.9715],[16.8469,53.9839],[16.8422,53.9979],[16.818,54.0038],[16.8025,53.9858],[16.8134,53.9792],[16.79,53.9814],[16.8014,54.004],[16.7831,54.0241],[16.8119,54.0617],[16.8126,54.0731],[16.7923,54.0792],[16.8046,54.1161],[16.779,54.1192],[16.7736,54.1535],[16.7301,54.1795],[16.7327,54.2037],[16.7119,54.2142],[16.7337,54.2328],[16.8651,54.261],[16.8543,54.3076],[16.8139,54.3186],[16.8281,54.3458],[16.8078,54.3705],[16.8586,54.3826],[16.8244,54.4157],[16.8411,54.4384],[16.8211,54.4563],[16.8275,54.4648],[16.8106,54.4818],[16.764,54.4861],[16.7415,54.5133],[16.7475,54.5304],[16.6985,54.5701]]]}},{"properties":{"JPT_KOD_JE":"08","JPT_NAZWA_":"lubuskie"},"geometry":{"type":"Polygon","coordinates":[[[15.2667,51.4417],[15.3337,51.4099],[15.3249,51.4185],[15.3433,51.4469],[15.3337,51.4516],[15.3394,51.4741],[15.3793,51.4702],[15.3671,51.4929],[15.3943,51.5291],[15.4823,51.513],[15.4877,51.5276],[15.595,51.4697],[15.5861,51.4518],[15.6013,51.4478],[15.6346,51.4788],[15.6548,51.4722],[15.6789,51.5124],[15.714,51.5174],[15.7069,51.5561],[15.8236,51.5727],[15.8158,51.6029],[15.834,51.6222],[15.8304,51.6368],[15.8562,51.6573],[15.8343,51.6722],[15.8656,51.6926],[15.8718,51.7207],[15.9298,51.7376],[15.9632,51.7337],[15.9611,51.7435],[15.9766,51.7481],[15.9687,51.7684],[16.0086,51.7757],[15.9719,51.7825],[15.9661,51.7916],[15.9792,51.8023],[16.029,51.8024],[16.0352,51.7817],[16.0699,51.7826],[16.1332,51.7591],[16.1778,51.764],[16.16,51.7118],[16.2176,51.7146],[16.2236,51.6967],[16.2676,51.6667],[16.2694,51.6847],[16.3476,51.7091],[16.3693,51.7288],[16.3628,51.7425],[16.3833,51.7704],[16.4168,51.7828],[16.3886,51.7912],[16.4018,51.8045],[16.4005,51.8378],[16.3795,51.8389],[16.3871,51.8464],[16.3351,51.8711],[16.3515,51.8807],[16.2521,51.9005],[16.2149,51.8698],[16.1616,51.8924],[16.1033,51.8932],[16.0991,51.9023],[16.1382,51.9255],[16.1262,51.9339],[16.1239,51.9514],[16.1373,51.9544],[16.1229,51.9931],[16.0606,51.9772],[16.01,51.9815],[15.9961,51.9995],[15.9692,52.0026],[15.965,52.0178],[15.966,52.0339],[15.9945,52.0352],[15.9998,52.06],[15.9414,52.0885],[15.9245,52.0675],[15.8603,52.0865],[15.8341,52.1085],[15.875,52.1305],[15.8836,52.1559],[15.8584,52.169],[15.8513,52.2556],[15.8919,52.3103],[15.8813,52.3522],[15.9003,52.3909],[15.8436,52.4029],[15.8041,52.4434],[15.8267,52.4514],[15.846,52.4314],[15.8966,52.4516],[15.8676,52.5026],[15.8771,52.5108],[15.835,52.5292],[15.8584,52.544],[15.8247,52.5671],[15.8319,52.5876],[15.7846,52.6185],[15.7995,52.6224],[15.7937,52.6371],[15.7763,52.6379],[15.7861,52.6677],[15.814,52.6678],[15.7953,52.7085],[15.9074,52.7149],[15.947,52.7337],[15.9472,52.7556],[15.9272,52.7784],[15.9383,52.7862],[15.9346,52.8014],[15.8932,52.8128],[15.9018,52.8353],[15.9187,52.8411],[15.9229,52.8311],[15.9517,52.8432],[15.9463,52.8542],[15.9741,52.859],[15.9614,52.8693],[15.9797,52.8809],[15.9676,52.8988],[15.9798,52.9337],[15.9522,52.9718],[15.9494,52.9985],[15.9554,53.0403],[15.9897,53.0563],[15.9967,53.0829],[15.9818,53.1096],[15.9118,53.124],[15.8482,53.1152],[15.86,53.0937],[15.8115,53.0844],[15.8216,53.0652],[15.7824,53.0611],[15.802,53.0441],[15.7624,53.0256],[15.778,53.0152],[15.7701,53.0002],[15.7416,52.991],[15.6919,52.9982],[15.6333,52.9764],[15.588,52.9811],[15.5469,53.0145],[15.4197,52.9833],[15.3599,52.9442],[15.2878,52.958],[15.292,52.9328],[15.3327,52.8993],[15.0718,52.8306],[15.0391,52.861],[14.9908,52.8425],[14.9783,52.8661],[14.9095,52.8873],[14.8905,52.8607],[14.9198,52.8468],[14.8945,52.8353],[14.8657,52.8473],[14.8733,52.8338],[14.851,52.8281],[14.8644,52.7912],[14.7938,52.758],[14.7916,52.6971],[14.7501,52.6653],[14.7492,52.6444],[14.6916,52.6331],[14.6289,52.6599],[14.564,52.6247],[14.6381,52.5744],[14.6051,52.5355],[14.611,52.5137],[14.6354,52.4964],[14.5793,52.4417],[14.5476,52.4317],[14.535,52.3935],[14.5521,52.3741],[14.561,52.331],[14.5849,52.3065],[14.5758,52.2886],[14.6024,52.2719],[14.6927,52.2557],[14.7149,52.2368],[14.7084,52.2117],[14.6854,52.1924],[14.7053,52.1735],[14.6791,52.1435],[14.6816,52.1167],[14.7584,52.0674],[14.7452,52.0539],[14.7484,52.0323],[14.714,52.0037],[14.7217,51.9951],[14.7048,51.9761],[14.7194,51.942],[14.6936,51.9013],[14.6124,51.8576],[14.5896,51.8265],[14.6049,51.805],[14.6463,51.7943],[14.6681,51.7258],[14.736,51.6888],[14.7578,51.6611],[14.7541,51.6268],[14.7651,51.6078],[14.7112,51.5627],[14.7289,51.5504],[14.7291,51.5314],[14.9525,51.4684],[14.9742,51.4419],[14.9586,51.4312],[14.9647,51.3868],[14.9836,51.374],[14.9742,51.364],[15.0089,51.3644],[15.0179,51.3935],[15.0712,51.397],[15.0851,51.4252],[15.187,51.464],[15.2019,51.4633],[15.2009,51.4461],[15.2667,51.4417]]]}},{"properties":{"JPT_KOD_JE":"02","JPT_NAZWA_":"dolnośląskie"},"geometry":{"type":"Polygon","coordinates":[[[16.6399,51.735],[16.6479,51.7442],[16.6351,51.749],[16.583,51.7508],[16.5767,51.7686],[16.54,51.7671],[16.5405,51.7815],[16.4162,51.7849],[16.3833,51.7704],[16.3628,51.7425],[16.3693,51.7288],[16.3476,51.7091],[16.2694,51.6847],[16.2676,51.6667],[16.2236,51.6967],[16.2176,51.7146],[16.16,51.7118],[16.1778,51.764],[16.1332,51.7591],[16.0699,51.7826],[16.0352,51.7817],[16.029,51.8024],[15.9792,51.8023],[15.9661,51.7916],[15.9719,51.7825],[16.0086,51.7757],[15.9687,51.7684],[15.9766,51.7481],[15.9611,51.7435],[15.9632,51.7337],[15.9298,51.7376],[15.8718,51.7207],[15.8656,51.6926],[15.8343,51.6722],[15.8562,51.6573],[15.8304,51.6368],[15.834,51.6222],[15.8158,51.6029],[15.8236,51.5727],[15.7069,51.5561],[15.714,51.5174],[15.6789,51.5124],[15.6548,51.4722],[15.6346,51.4788],[15.6013,51.4478],[15.5861,51.4518],[15.595,51.4697],[15.4877,51.5276],[15.4823,51.513],[15.3943,51.5291],[15.3671,51.4929],[15.3793,51.4702],[15.3394,51.4741],[15.3337,51.4516],[15.3433,51.4469],[15.3274,51.4077],[15.252,51.449],[15.2009,51.4461],[15.2019,51.4633],[15.0933,51.4295],[15.0712,51.397],[15.0179,51.3935],[15.0089,51.3644],[14.965,51.3618],[15.013,51.3008],[15.0329,51.2944],[15.0418,51.2742],[15.0233,51.2501],[15.0379,51.244],[15.0109,51.2141],[15.0142,51.1957],[14.9931,51.1624],[14.9978,51.1228],[14.9826,51.1134],[14.9647,51.0501],[14.917,50.9945],[14.9194,50.9753],[14.9035,50.9719],[14.8966,50.9406],[14.8196,50.8851],[14.8193,50.8742],[14.8973,50.8674],[14.9002,50.876],[14.9593,50.8619],[15.0021,50.869],[14.9942,50.8916],[15.0056,50.9061],[14.9895,50.9216],[15.0143,50.9398],[15.0173,50.9668],[15.0057,50.9863],[14.9889,50.978],[14.9682,50.99],[14.9854,51.0108],[15.0277,51.0227],[15.0557,51.012],[15.0577,51.0225],[15.1071,51.0098],[15.0969,51.003],[15.1064,50.9916],[15.1361,50.9916],[15.1444,51.0134],[15.1718,51.02],[15.1722,50.9871],[15.1893,50.9802],[15.2366,50.9987],[15.248,50.9803],[15.2741,50.9795],[15.2739,50.9629],[15.292,50.9535],[15.2678,50.9325],[15.2771,50.891],[15.3098,50.8614],[15.3676,50.8376],[15.3748,50.7776],[15.3921,50.7759],[15.4388,50.8091],[15.511,50.7908],[15.5243,50.777],[15.6018,50.7768],[15.7057,50.7373],[15.8171,50.7547],[15.861,50.6744],[15.956,50.6914],[15.9912,50.6831],[16.001,50.6453],[16.0217,50.6302],[15.9864,50.6147],[16.0248,50.5986],[16.0584,50.6131],[16.0676,50.6398],[16.1037,50.6634],[16.1704,50.6453],[16.1876,50.6272],[16.2174,50.6333],[16.2339,50.6711],[16.3431,50.6615],[16.4449,50.5796],[16.4046,50.5693],[16.4109,50.5479],[16.3874,50.5418],[16.4018,50.5299],[16.3604,50.5012],[16.3117,50.5062],[16.2941,50.4792],[16.2587,50.4802],[16.2557,50.4676],[16.2204,50.4579],[16.2305,50.4427],[16.2133,50.4518],[16.1957,50.4321],[16.2096,50.427],[16.2105,50.4112],[16.2519,50.4061],[16.2472,50.3971],[16.2631,50.3936],[16.2786,50.3674],[16.3023,50.3822],[16.3608,50.3795],[16.3612,50.3536],[16.3832,50.3288],[16.4321,50.324],[16.4812,50.2723],[16.5483,50.2297],[16.5613,50.2055],[16.5608,50.1643],[16.6336,50.1113],[16.7164,50.1011],[16.7466,50.1351],[16.7833,50.1456],[16.8099,50.1893],[16.8469,50.2073],[16.8721,50.197],[16.898,50.222],[16.956,50.2225],[16.9777,50.2443],[16.9989,50.2159],[17.0148,50.2194],[17.0283,50.23],[17.0016,50.2564],[17.0166,50.2673],[17.0147,50.2885],[16.9683,50.3159],[16.9461,50.3154],[16.911,50.389],[16.8605,50.4112],[16.881,50.4423],[16.9403,50.4611],[16.959,50.4878],[16.9823,50.4738],[17.0201,50.4803],[17.0192,50.4651],[17.0492,50.4643],[17.062,50.4756],[17.0567,50.5049],[17.0743,50.515],[17.0615,50.5365],[17.124,50.6084],[17.2448,50.6197],[17.2302,50.6407],[17.2348,50.6811],[17.2591,50.6905],[17.2202,50.7014],[17.2208,50.7137],[17.252,50.7177],[17.2756,50.7446],[17.3011,50.743],[17.2539,50.7721],[17.2708,50.7854],[17.352,50.7904],[17.3275,50.8186],[17.3429,50.8316],[17.3282,50.8506],[17.3843,50.8621],[17.3978,50.8892],[17.3525,50.9007],[17.3694,50.9257],[17.4272,50.9106],[17.4383,50.9395],[17.4314,50.9671],[17.4642,50.9782],[17.5094,50.9694],[17.5149,50.9797],[17.4907,50.9882],[17.5407,50.9921],[17.542,51.0025],[17.5144,51.0116],[17.5335,51.043],[17.5187,51.0588],[17.5821,51.0818],[17.5624,51.0926],[17.5782,51.1108],[17.5764,51.1294],[17.5455,51.1436],[17.5447,51.1545],[17.5948,51.1687],[17.6068,51.1891],[17.6693,51.1608],[17.7949,51.19],[17.7676,51.2039],[17.7452,51.2416],[17.7491,51.2705],[17.7382,51.2757],[17.7662,51.3006],[17.756,51.3113],[17.7649,51.3164],[17.7439,51.3288],[17.7437,51.3465],[17.7043,51.3667],[17.7291,51.3957],[17.7556,51.4035],[17.7234,51.4224],[17.7141,51.4185],[17.7196,51.405],[17.7031,51.3995],[17.6401,51.4213],[17.5543,51.4105],[17.5406,51.4213],[17.5482,51.4429],[17.5207,51.4623],[17.5264,51.4999],[17.5122,51.5055],[17.5727,51.5299],[17.5724,51.5668],[17.4698,51.6265],[17.3302,51.6479],[17.2622,51.6434],[17.2156,51.6297],[17.2066,51.567],[17.188,51.5765],[17.1255,51.5653],[17.1085,51.5761],[17.0647,51.5664],[17.0598,51.5457],[17.0461,51.556],[16.9624,51.5447],[16.9281,51.5523],[16.8874,51.581],[16.8284,51.5722],[16.7928,51.5905],[16.8027,51.6009],[16.7661,51.6277],[16.7825,51.6407],[16.6814,51.6469],[16.685,51.6559],[16.6432,51.6607],[16.6422,51.6835],[16.6823,51.7079],[16.6449,51.722],[16.6399,51.735]]]}},{"properties":{"JPT_KOD_JE":"30","JPT_NAZWA_":"wielkopolskie"},"geometry":{"type":"Polygon","coordinates":[[[18.5266,52.4988],[18.4855,52.5028],[18.4622,52.4904],[18.4635,52.4766],[18.3917,52.4702],[18.3759,52.5039],[18.3859,52.532],[18.3524,52.5434],[18.3398,52.5375],[18.346,52.5235],[18.259,52.4813],[18.2046,52.4832],[18.1987,52.5048],[18.1378,52.5048],[18.0905,52.5204],[18.1068,52.5385],[18.0954,52.5532],[18.0594,52.5428],[18.0026,52.555],[17.9874,52.5432],[17.9901,52.5712],[17.9461,52.5688],[17.9287,52.5838],[17.9327,52.5713],[17.9164,52.5756],[17.9015,52.5856],[17.9089,52.6081],[17.8773,52.6328],[17.847,52.6281],[17.7843,52.6514],[17.7617,52.6347],[17.7653,52.6556],[17.7161,52.6397],[17.7445,52.6425],[17.7491,52.6325],[17.6781,52.6024],[17.6775,52.6486],[17.6303,52.655],[17.6387,52.6634],[17.6314,52.6791],[17.6477,52.6903],[17.6277,52.7082],[17.5813,52.7046],[17.5244,52.6726],[17.4878,52.6877],[17.4673,52.6805],[17.473,52.7026],[17.5003,52.7111],[17.4801,52.7114],[17.4877,52.7295],[17.4097,52.7571],[17.4109,52.7852],[17.4528,52.7972],[17.4604,52.7868],[17.5029,52.7865],[17.521,52.8215],[17.5133,52.8549],[17.5271,52.8582],[17.5285,52.8848],[17.5183,52.8857],[17.5096,52.9178],[17.5186,52.928],[17.3946,52.9824],[17.3169,52.974],[17.317,52.99],[17.3016,52.9948],[17.3188,53.0205],[17.3324,53.019],[17.3239,53.0783],[17.3572,53.0872],[17.3526,53.1312],[17.3904,53.1377],[17.3455,53.1547],[17.3352,53.1795],[17.3458,53.2011],[17.3215,53.2162],[17.4173,53.231],[17.4127,53.2414],[17.4388,53.2675],[17.3957,53.2882],[17.3407,53.345],[17.2572,53.3634],[17.2479,53.3757],[17.2957,53.4037],[17.2947,53.4218],[17.3825,53.4686],[17.3907,53.491],[17.3413,53.4954],[17.3245,53.513],[17.3055,53.5127],[17.3026,53.5291],[17.2656,53.537],[17.1611,53.5278],[17.0898,53.5427],[17.0585,53.5204],[16.9998,53.518],[17.0015,53.5493],[16.9811,53.5568],[16.9515,53.5432],[16.941,53.5817],[16.8962,53.6211],[16.8922,53.6559],[16.8664,53.6503],[16.8491,53.6272],[16.8261,53.6434],[16.8138,53.6308],[16.7582,53.6241],[16.7423,53.6002],[16.7464,53.5757],[16.7278,53.5673],[16.7192,53.5455],[16.722,53.5221],[16.6956,53.5183],[16.652,53.487],[16.4901,53.4703],[16.4541,53.4884],[16.4362,53.4606],[16.4639,53.4573],[16.4442,53.4522],[16.4751,53.3881],[16.5257,53.3672],[16.5363,53.376],[16.5626,53.353],[16.6235,53.3462],[16.6368,53.3285],[16.7134,53.3016],[16.6513,53.2806],[16.6578,53.2666],[16.6353,53.2604],[16.6447,53.2556],[16.6226,53.239],[16.6345,53.2278],[16.625,53.2264],[16.6346,53.2199],[16.6257,53.2086],[16.5594,53.2332],[16.5564,53.2213],[16.5291,53.2138],[16.5396,53.2014],[16.4996,53.1633],[16.4727,53.1699],[16.4248,53.1486],[16.3992,53.1637],[16.3906,53.131],[16.346,53.1124],[16.3642,53.0822],[16.3161,53.0512],[16.3169,53.0367],[16.2709,53.0492],[16.1244,53.012],[15.9554,53.0403],[15.9522,52.9718],[15.9798,52.9337],[15.9676,52.8988],[15.9797,52.8809],[15.9614,52.8693],[15.9741,52.859],[15.9463,52.8542],[15.9517,52.8432],[15.9229,52.8311],[15.9187,52.8411],[15.9018,52.8353],[15.8932,52.8128],[15.9346,52.8014],[15.9383,52.7862],[15.9272,52.7784],[15.9472,52.7556],[15.947,52.7337],[15.9074,52.7149],[15.7953,52.7085],[15.814,52.6678],[15.7861,52.6677],[15.7763,52.6379],[15.7937,52.6371],[15.7995,52.6224],[15.7846,52.6185],[15.8319,52.5876],[15.8247,52.5671],[15.8584,52.544],[15.835,52.5292],[15.8771,52.5108],[15.8676,52.5026],[15.8966,52.4516],[15.846,52.4314],[15.8267,52.4514],[15.8041,52.4434],[15.8436,52.4029],[15.9003,52.3909],[15.8813,52.3522],[15.8919,52.3103],[15.8513,52.2556],[15.8584,52.169],[15.8836,52.1559],[15.875,52.1305],[15.8341,52.1085],[15.8603,52.0865],[15.9245,52.0675],[15.9414,52.0885],[15.9998,52.06],[15.9945,52.0352],[15.966,52.0339],[15.965,52.0178],[15.9692,52.0026],[15.9961,51.9995],[16.01,51.9815],[16.0606,51.9772],[16.1229,51.9931],[16.1373,51.9544],[16.1239,51.9514],[16.1262,51.9339],[16.1382,51.9255],[16.0991,51.9023],[16.1033,51.8932],[16.1616,51.8924],[16.2149,51.8698],[16.2521,51.9005],[16.3515,51.8807],[16.3351,51.8711],[16.3871,51.8464],[16.3795,51.8389],[16.4005,51.8378],[16.3938,51.7864],[16.5405,51.7815],[16.54,51.7671],[16.5767,51.7686],[16.583,51.7508],[16.6479,51.7442],[16.6449,51.722],[16.6824,51.7027],[16.6422,51.6835],[16.6432,51.6607],[16.685,51.6559],[16.6814,51.6469],[16.7825,51.6407],[16.7661,51.6277],[16.8027,51.6009],[16.7928,51.5905],[16.8284,51.5722],[16.8874,51.581],[16.9281,51.5523],[16.9624,51.5447],[17.0461,51.556],[17.0598,51.5457],[17.0647,51.5664],[17.1085,51.5761],[17.1255,51.5653],[17.188,51.5765],[17.2066,51.567],[17.2156,51.6297],[17.2622,51.6434],[17.3302,51.6479],[17.499,51.6157],[17.5213,51.6057],[17.5218,51.5903],[17.5563,51.5843],[17.5724,51.5668],[17.5727,51.5299],[17.5122,51.5055],[17.5264,51.4999],[17.5207,51.4623],[17.5519,51.4352],[17.5406,51.4213],[17.5706,51.4051],[17.6401,51.4213],[17.7031,51.3995],[17.7196,51.405],[17.7141,51.4185],[17.7234,51.4224],[17.7485,51.4146],[17.7522,51.3985],[17.7291,51.3957],[17.7043,51.3667],[17.7437,51.3465],[17.7439,51.3288],[17.7649,51.3164],[17.756,51.3113],[17.7662,51.3006],[17.7382,51.2757],[17.7491,51.2705],[17.7452,51.2416],[17.775,51.1989],[17.848,51.1835],[17.8315,51.1374],[17.8132,51.1381],[17.8199,51.121],[17.8854,51.1037],[18.0394,51.131],[18.0731,51.1447],[18.0782,51.1662],[18.1044,51.1535],[18.1684,51.1779],[18.1736,51.1919],[18.1621,51.1923],[18.1621,51.2055],[18.1796,51.2222],[18.1675,51.2429],[18.1703,51.2714],[18.11,51.2602],[18.1034,51.2683],[18.1163,51.2757],[18.105,51.2855],[18.12,51.2866],[18.1128,51.3108],[18.0745,51.3499],[18.1351,51.3608],[18.1492,51.3915],[18.1929,51.3876],[18.2114,51.4235],[18.1882,51.4412],[18.2127,51.4543],[18.3263,51.4198],[18.3562,51.4643],[18.3828,51.4773],[18.3801,51.5182],[18.3585,51.5362],[18.373,51.5474],[18.3648,51.5645],[18.3768,51.6001],[18.3487,51.6014],[18.3684,51.6174],[18.3528,51.6333],[18.37,51.6343],[18.3809,51.6523],[18.3553,51.6605],[18.3642,51.6817],[18.4122,51.7006],[18.4027,51.7201],[18.4235,51.7359],[18.4049,51.7499],[18.4322,51.7648],[18.4093,51.7917],[18.4443,51.7985],[18.4393,51.8255],[18.4719,51.8199],[18.4638,51.8345],[18.4721,51.851],[18.5073,51.8544],[18.5227,51.8344],[18.5949,51.8481],[18.6132,51.8344],[18.6886,51.8225],[18.6968,51.8657],[18.721,51.8735],[18.7679,51.9278],[18.7361,51.9446],[18.7382,51.9627],[18.7298,51.9547],[18.715,51.9682],[18.7332,51.9682],[18.7171,51.9929],[18.7346,52.0027],[18.7165,52.0323],[18.7238,52.0649],[18.7528,52.0765],[18.7865,52.061],[18.8278,52.0642],[18.8592,52.0869],[18.9251,52.0793],[18.9308,52.1043],[18.94,52.1011],[18.9498,52.1193],[18.9111,52.1327],[18.924,52.1963],[18.9922,52.2145],[19.0898,52.2067],[19.0709,52.2284],[19.1025,52.2425],[19.1003,52.2659],[19.0301,52.2731],[19.0457,52.2957],[19.0312,52.318],[19.045,52.3185],[19.0471,52.3328],[18.9701,52.3553],[18.9754,52.375],[18.9244,52.3999],[18.929,52.3788],[18.9113,52.3784],[18.9125,52.3662],[18.7555,52.3328],[18.7532,52.3634],[18.7152,52.3986],[18.6811,52.4002],[18.6768,52.4232],[18.658,52.4219],[18.6501,52.4503],[18.5901,52.4681],[18.5601,52.4633],[18.5597,52.4841],[18.5266,52.4988]]]}},{"properties":{"JPT_KOD_JE":"22","JPT_NAZWA_":"pomorskie"},"geometry":{"type":"Polygon","coordinates":[[[19.1293,53.5883],[19.1304,53.6083],[19.1791,53.6403],[19.2123,53.6434],[19.2146,53.6694],[19.2237,53.6687],[19.213,53.6914],[19.2917,53.7414],[19.2997,53.782],[19.3235,53.8141],[19.4542,53.7976],[19.4806,53.7771],[19.4719,53.7849],[19.5003,53.8066],[19.4796,53.8168],[19.5526,53.8942],[19.556,53.9258],[19.5813,53.9271],[19.5821,53.9395],[19.5531,53.9479],[19.4587,53.9421],[19.4168,53.9263],[19.3737,53.9354],[19.3659,53.9607],[19.3778,53.9849],[19.4107,53.9994],[19.3602,54.0045],[19.3201,54.0271],[19.279,54.0129],[19.259,54.0357],[19.2822,54.0418],[19.2747,54.053],[19.2207,54.0695],[19.2555,54.0857],[19.2173,54.1156],[19.2576,54.1508],[19.247,54.1672],[19.3259,54.2],[19.3015,54.2443],[19.2534,54.2703],[19.2583,54.2817],[19.6357,54.3922],[19.6487,54.4533],[19.6377,54.4592],[19.5461,54.4185],[19.3473,54.3701],[18.8262,54.6233],[18.7332,54.6819],[18.3294,54.8353],[17.9678,54.8323],[17.6268,54.7773],[17.352,54.75],[17.2481,54.7324],[17.0441,54.6689],[16.9584,54.6158],[16.8984,54.5942],[16.7662,54.5699],[16.6985,54.5701],[16.7475,54.5304],[16.7415,54.5133],[16.764,54.4861],[16.8106,54.4818],[16.8275,54.4648],[16.8211,54.4563],[16.8411,54.4384],[16.8244,54.4157],[16.8586,54.3826],[16.8078,54.3705],[16.8281,54.3458],[16.8139,54.3186],[16.8543,54.3076],[16.8651,54.261],[16.7337,54.2328],[16.7119,54.2142],[16.7327,54.2037],[16.7301,54.1795],[16.7736,54.1535],[16.779,54.1192],[16.8046,54.1161],[16.7923,54.0792],[16.8126,54.0731],[16.8119,54.0617],[16.7831,54.0241],[16.8014,54.004],[16.79,53.9814],[16.8134,53.9792],[16.8025,53.9858],[16.818,54.0038],[16.8422,53.9979],[16.8469,53.9839],[16.8768,53.9715],[16.876,53.9521],[16.8623,53.9509],[16.9349,53.9142],[16.9821,53.9049],[16.9763,53.8798],[16.8726,53.8686],[16.8728,53.8296],[16.9086,53.8214],[16.9095,53.8018],[16.9482,53.8051],[16.9307,53.7772],[16.8577,53.7471],[16.8773,53.7191],[16.8962,53.6211],[16.941,53.5817],[16.9515,53.5432],[16.9811,53.5568],[17.0015,53.5493],[16.9998,53.518],[17.0585,53.5204],[17.0898,53.5427],[17.1611,53.5278],[17.2656,53.537],[17.3026,53.5291],[17.3055,53.5127],[17.3245,53.513],[17.3413,53.4954],[17.3907,53.491],[17.4219,53.5358],[17.4136,53.5603],[17.4218,53.5821],[17.4413,53.5987],[17.5089,53.6173],[17.5433,53.5809],[17.5793,53.5785],[17.6044,53.5969],[17.672,53.5702],[17.6742,53.5836],[17.655,53.5887],[17.668,53.6007],[17.7304,53.5929],[17.7351,53.6137],[17.711,53.609],[17.7119,53.6362],[17.7631,53.6948],[17.808,53.6794],[17.8967,53.7099],[17.9023,53.7229],[17.8669,53.7455],[17.8686,53.7596],[17.9503,53.7459],[17.9912,53.7245],[18.0344,53.7262],[18.072,53.7811],[18.108,53.7696],[18.1108,53.7582],[18.1518,53.7682],[18.1706,53.7453],[18.2015,53.7562],[18.1981,53.7385],[18.2141,53.7509],[18.219,53.7398],[18.2561,53.7462],[18.2756,53.7231],[18.2542,53.7113],[18.2638,53.701],[18.4551,53.6865],[18.4758,53.7037],[18.5145,53.7038],[18.5232,53.6915],[18.5145,53.681],[18.5506,53.6559],[18.5843,53.6611],[18.5671,53.6733],[18.6306,53.6746],[18.6634,53.6966],[18.6965,53.6999],[18.731,53.6844],[18.7824,53.704],[18.7393,53.6446],[18.7607,53.6047],[18.89,53.5995],[18.9063,53.5942],[18.9093,53.5776],[18.9248,53.591],[18.9888,53.5951],[19.1293,53.5883]]]}},{"properties":{"JPT_KOD_JE":"16","JPT_NAZWA_":"opolskie"},"geometry":{"type":"Polygon","coordinates":[[[17.7568,50.0609],[17.7772,50.0204],[17.8277,50.0113],[17.8369,50.0036],[17.8264,49.994],[17.8686,49.9725],[17.9228,49.9787],[17.954,50.0051],[18.0046,50.0184],[18.046,50.0082],[18.0434,50.0367],[18.0088,50.0313],[18.0052,50.0535],[18.0412,50.0698],[18.072,50.109],[18.0608,50.116],[18.0682,50.1297],[18.0502,50.1381],[18.066,50.157],[18.0579,50.1733],[18.1011,50.1777],[18.1105,50.1673],[18.1335,50.1844],[18.2491,50.1926],[18.2367,50.2142],[18.3621,50.2473],[18.3551,50.2551],[18.4258,50.249],[18.427,50.2687],[18.3939,50.2754],[18.4076,50.2899],[18.3921,50.3134],[18.4057,50.3243],[18.3577,50.3566],[18.3874,50.3701],[18.3768,50.3803],[18.3936,50.3915],[18.3656,50.4245],[18.3872,50.4323],[18.3796,50.4788],[18.44,50.4807],[18.4526,50.4769],[18.452,50.4626],[18.4813,50.4583],[18.486,50.4699],[18.4665,50.4995],[18.4479,50.4994],[18.4299,50.5316],[18.4356,50.5447],[18.4779,50.5527],[18.559,50.5401],[18.6043,50.5494],[18.6162,50.5692],[18.5918,50.5742],[18.6017,50.6045],[18.5873,50.6138],[18.5174,50.6255],[18.5064,50.6414],[18.5227,50.6596],[18.4942,50.6643],[18.5039,50.6737],[18.4838,50.6856],[18.5009,50.6938],[18.4839,50.7083],[18.5069,50.7132],[18.509,50.7261],[18.5483,50.732],[18.552,50.7496],[18.5806,50.7518],[18.5501,50.7596],[18.5046,50.801],[18.5622,50.8089],[18.558,50.8341],[18.6164,50.8538],[18.6545,50.9147],[18.6488,50.9313],[18.6303,50.9312],[18.6124,50.9551],[18.6636,50.9706],[18.6682,50.989],[18.6562,51.005],[18.6954,51.0157],[18.673,51.0569],[18.5776,51.082],[18.5495,51.1407],[18.5208,51.1403],[18.5195,51.109],[18.4895,51.0907],[18.4645,51.12],[18.4359,51.1143],[18.3652,51.1382],[18.3053,51.1353],[18.2595,51.1577],[18.1857,51.1576],[18.1618,51.1743],[18.1044,51.1535],[18.0782,51.1662],[18.0731,51.1447],[18.0394,51.131],[17.8854,51.1037],[17.8234,51.118],[17.8122,51.1325],[17.8315,51.1374],[17.8512,51.1724],[17.8368,51.1914],[17.7538,51.1868],[17.6693,51.1608],[17.6068,51.1891],[17.5948,51.1687],[17.5447,51.1545],[17.5455,51.1436],[17.5764,51.1294],[17.5782,51.1108],[17.5624,51.0926],[17.5821,51.0818],[17.5187,51.0588],[17.5335,51.043],[17.5144,51.0116],[17.542,51.0025],[17.5407,50.9921],[17.4907,50.9882],[17.5149,50.9797],[17.5094,50.9694],[17.4642,50.9782],[17.4314,50.9671],[17.4383,50.9395],[17.4272,50.9106],[17.3694,50.9257],[17.3525,50.9007],[17.3978,50.8892],[17.3843,50.8621],[17.3282,50.8506],[17.3429,50.8316],[17.3275,50.8186],[17.352,50.7904],[17.2849,50.7923],[17.2539,50.7721],[17.3011,50.743],[17.2756,50.7446],[17.252,50.7177],[17.2208,50.7137],[17.2202,50.7014],[17.2591,50.6905],[17.2348,50.6811],[17.2302,50.6407],[17.2448,50.6197],[17.124,50.6084],[17.0615,50.5365],[17.0743,50.515],[17.0567,50.5049],[17.062,50.4756],[17.0492,50.4643],[17.0192,50.4651],[17.0201,50.4803],[16.9823,50.4738],[16.959,50.4878],[16.9403,50.4611],[16.9079,50.4494],[16.974,50.4178],[16.9983,50.4277],[17.0525,50.407],[17.1107,50.405],[17.1111,50.3937],[17.1433,50.3804],[17.2038,50.3861],[17.2011,50.364],[17.274,50.3218],[17.3487,50.3284],[17.3375,50.3131],[17.3537,50.308],[17.3379,50.2835],[17.3521,50.2637],[17.3661,50.2821],[17.3888,50.2828],[17.4207,50.2774],[17.4375,50.2517],[17.4578,50.2701],[17.4877,50.2738],[17.5919,50.2789],[17.6173,50.2669],[17.6891,50.3019],[17.6869,50.328],[17.713,50.3226],[17.7521,50.298],[17.725,50.2567],[17.765,50.2364],[17.7585,50.2066],[17.7174,50.2057],[17.7021,50.1845],[17.6067,50.1712],[17.5929,50.1597],[17.6391,50.1314],[17.6503,50.1108],[17.6766,50.103],[17.6833,50.1173],[17.7051,50.1144],[17.7568,50.0609]]]}},{"properties":{"JPT_KOD_JE":"04","JPT_NAZWA_":"kujawsko-pomorskie"},"geometry":{"type":"Polygon","coordinates":[[[18.6768,53.6907],[18.6634,53.6966],[18.6095,53.6706],[18.5787,53.6774],[18.5671,53.6733],[18.5802,53.6579],[18.5506,53.6559],[18.5145,53.681],[18.5232,53.6915],[18.5145,53.7038],[18.4758,53.7037],[18.4551,53.6865],[18.2638,53.701],[18.2542,53.7113],[18.2756,53.7231],[18.2561,53.7462],[18.219,53.7398],[18.2141,53.7509],[18.1981,53.7385],[18.2015,53.7562],[18.1706,53.7453],[18.1518,53.7682],[18.1108,53.7582],[18.108,53.7696],[18.072,53.7811],[18.0344,53.7262],[17.9912,53.7245],[17.9503,53.7459],[17.8686,53.7596],[17.8669,53.7455],[17.9023,53.7229],[17.8967,53.7099],[17.808,53.6794],[17.7631,53.6948],[17.7119,53.6362],[17.711,53.609],[17.7351,53.6137],[17.7304,53.5929],[17.668,53.6007],[17.655,53.5887],[17.6742,53.5836],[17.672,53.5702],[17.6044,53.5969],[17.5793,53.5785],[17.5433,53.5809],[17.5089,53.6173],[17.4282,53.5892],[17.4136,53.5603],[17.4219,53.5358],[17.3938,53.5078],[17.3825,53.4686],[17.2947,53.4218],[17.2957,53.4037],[17.2479,53.3757],[17.2572,53.3634],[17.3407,53.345],[17.3957,53.2882],[17.4388,53.2675],[17.4127,53.2414],[17.4173,53.231],[17.3215,53.2162],[17.3458,53.2011],[17.3352,53.1795],[17.3455,53.1547],[17.3904,53.1377],[17.3526,53.1312],[17.3572,53.0872],[17.3239,53.0783],[17.3324,53.019],[17.3188,53.0205],[17.3016,52.9948],[17.317,52.99],[17.3169,52.974],[17.3946,52.9824],[17.5186,52.928],[17.5096,52.9178],[17.5183,52.8857],[17.5285,52.8848],[17.5271,52.8582],[17.5133,52.8549],[17.521,52.8215],[17.5029,52.7865],[17.4604,52.7868],[17.4528,52.7972],[17.4109,52.7852],[17.4097,52.7571],[17.4877,52.7295],[17.4801,52.7114],[17.5003,52.7111],[17.473,52.7026],[17.4673,52.6805],[17.4878,52.6877],[17.5244,52.6726],[17.5813,52.7046],[17.6277,52.7082],[17.6477,52.6903],[17.6314,52.6791],[17.6387,52.6634],[17.6303,52.655],[17.6775,52.6486],[17.6781,52.6024],[17.7491,52.6325],[17.7445,52.6425],[17.7161,52.6397],[17.7653,52.6556],[17.7617,52.6347],[17.7843,52.6514],[17.847,52.6281],[17.8773,52.6328],[17.9089,52.6081],[17.9015,52.5856],[17.9164,52.5756],[17.9327,52.5713],[17.9287,52.5838],[17.9461,52.5688],[17.9901,52.5712],[17.9874,52.5432],[18.0026,52.555],[18.0594,52.5428],[18.0954,52.5532],[18.1068,52.5385],[18.0905,52.5204],[18.1378,52.5048],[18.1987,52.5048],[18.2046,52.4832],[18.259,52.4813],[18.346,52.5235],[18.3398,52.5375],[18.3524,52.5434],[18.3859,52.532],[18.3759,52.5039],[18.3917,52.4702],[18.4635,52.4766],[18.4622,52.4904],[18.4855,52.5028],[18.5267,52.4988],[18.5597,52.4841],[18.5601,52.4633],[18.5901,52.4681],[18.6501,52.4503],[18.658,52.4219],[18.6768,52.4232],[18.6811,52.4002],[18.7152,52.3986],[18.7532,52.3634],[18.7555,52.3328],[18.9125,52.3662],[18.9113,52.3784],[18.929,52.3788],[18.9244,52.3999],[18.9754,52.375],[18.9701,52.3553],[18.9993,52.353],[19.029,52.3321],[19.1008,52.3479],[19.1596,52.3408],[19.1996,52.36],[19.2183,52.3412],[19.2101,52.3656],[19.2367,52.3622],[19.2614,52.3876],[19.2892,52.3927],[19.2966,52.4237],[19.2592,52.4426],[19.3194,52.4488],[19.3389,52.4798],[19.3579,52.4816],[19.3633,52.5031],[19.3919,52.5141],[19.3196,52.5349],[19.3488,52.5281],[19.3554,52.5371],[19.3411,52.5671],[19.3906,52.5734],[19.3983,52.5934],[19.4193,52.5994],[19.425,52.6114],[19.3713,52.6248],[19.3733,52.6378],[19.403,52.6445],[19.4162,52.6717],[19.4456,52.6789],[19.4369,52.6812],[19.4413,52.723],[19.5271,52.7062],[19.5026,52.715],[19.5011,52.737],[19.5195,52.7425],[19.499,52.7515],[19.5065,52.762],[19.4945,52.7782],[19.4677,52.786],[19.4657,52.8045],[19.4238,52.8156],[19.423,52.8327],[19.473,52.8515],[19.4634,52.8559],[19.4749,52.8653],[19.5109,52.8618],[19.4586,52.9068],[19.4649,52.9196],[19.4508,52.9255],[19.4453,52.9474],[19.5289,52.9364],[19.5825,52.9569],[19.5547,52.9901],[19.6713,52.9556],[19.6847,52.963],[19.6686,52.9832],[19.6812,53.0266],[19.6522,53.0378],[19.6468,53.0663],[19.6607,53.069],[19.6342,53.1117],[19.6671,53.1061],[19.7616,53.1518],[19.7417,53.1888],[19.7523,53.2117],[19.7436,53.2282],[19.6891,53.2361],[19.6833,53.2584],[19.7286,53.2744],[19.7122,53.2886],[19.7181,53.3021],[19.6898,53.3068],[19.6901,53.3363],[19.6415,53.3446],[19.5201,53.3304],[19.528,53.3504],[19.5199,53.3703],[19.4274,53.3599],[19.4444,53.376],[19.3894,53.3913],[19.3806,53.4109],[19.3074,53.4115],[19.2912,53.3892],[19.2591,53.3965],[19.2332,53.4134],[19.2546,53.4315],[19.2422,53.4431],[19.2465,53.4553],[19.226,53.4533],[19.2363,53.4683],[19.2256,53.4888],[19.1892,53.5116],[19.219,53.5247],[19.2079,53.5481],[19.1892,53.5478],[19.1997,53.5701],[19.0966,53.5967],[18.9248,53.591],[18.9093,53.5776],[18.9063,53.5942],[18.89,53.5995],[18.7607,53.6047],[18.7393,53.6446],[18.789,53.7021],[18.7471,53.686],[18.7084,53.6865],[18.6965,53.6999],[18.6768,53.6907]]]}},{"properties":{"JPT_KOD_JE":"24","JPT_NAZWA_":"śląskie"},"geometry":{"type":"Polygon","coordinates":[[[19.4674,49.6138],[19.4808,49.6244],[19.4685,49.6439],[19.4778,49.6608],[19.4594,49.6764],[19.4138,49.6728],[19.3738,49.6926],[19.4446,49.7349],[19.4202,49.7722],[19.3995,49.7617],[19.3661,49.7777],[19.3168,49.7779],[19.2866,49.8164],[19.2946,49.85],[19.2709,49.8607],[19.2026,49.8716],[19.1709,49.853],[19.1571,49.8651],[19.1945,49.886],[19.1968,49.901],[19.1849,49.95],[19.1265,49.9383],[19.0833,49.9508],[19.1242,49.9666],[19.1103,49.9773],[19.1201,49.9861],[19.1113,49.9959],[19.1536,50.053],[19.2311,50.0673],[19.2119,50.0757],[19.2494,50.1307],[19.2592,50.117],[19.2778,50.1197],[19.2706,50.1437],[19.3499,50.1505],[19.3487,50.1733],[19.3664,50.1798],[19.337,50.1897],[19.4025,50.2019],[19.441,50.2259],[19.3241,50.2588],[19.3591,50.2592],[19.3816,50.273],[19.4094,50.2993],[19.3984,50.3084],[19.4153,50.3317],[19.451,50.3189],[19.4839,50.3236],[19.4822,50.3569],[19.4565,50.3663],[19.4917,50.366],[19.4876,50.397],[19.5186,50.4167],[19.6058,50.4042],[19.6467,50.4106],[19.6717,50.4158],[19.6652,50.4237],[19.7019,50.4482],[19.8535,50.4351],[19.8552,50.4478],[19.8998,50.4534],[19.8921,50.4662],[19.9005,50.4735],[19.9706,50.474],[19.95,50.5048],[19.9117,50.5118],[19.9022,50.5393],[19.7887,50.5545],[19.7897,50.5685],[19.804,50.5656],[19.8409,50.5907],[19.8619,50.6217],[19.8984,50.616],[19.9202,50.6345],[19.8352,50.6514],[19.837,50.6704],[19.8644,50.6643],[19.8717,50.693],[19.8083,50.7059],[19.8108,50.7254],[19.755,50.716],[19.7129,50.7292],[19.7058,50.7618],[19.7343,50.7697],[19.7417,50.7547],[19.7647,50.7777],[19.7954,50.7837],[19.7761,50.7995],[19.7842,50.8178],[19.8152,50.803],[19.8186,50.8207],[19.8322,50.8197],[19.8054,50.8468],[19.7471,50.866],[19.7278,50.8432],[19.6701,50.8487],[19.6615,50.8743],[19.6139,50.8773],[19.5775,50.9072],[19.5091,50.8811],[19.4711,50.8859],[19.4696,50.9174],[19.4381,50.9438],[19.4322,50.9649],[19.4034,50.975],[19.4106,50.9807],[19.3892,51.0012],[19.3562,50.9926],[19.3622,51.0039],[19.319,51.0196],[19.3313,51.0389],[19.3227,51.0461],[19.2442,51.0368],[19.2562,51.0063],[19.2407,50.9904],[19.2065,50.9855],[19.1449,51.0018],[19.1497,51.0096],[19.1236,50.9996],[19.0818,51.035],[19.0561,51.0242],[19.0511,51.0426],[19.0157,51.0527],[19.0116,51.0664],[18.923,51.0984],[18.8933,51.0602],[18.8166,51.0729],[18.673,51.0569],[18.6954,51.0157],[18.6562,51.005],[18.6682,50.989],[18.6636,50.9706],[18.6124,50.9551],[18.6303,50.9312],[18.6488,50.9313],[18.6545,50.9147],[18.6164,50.8538],[18.558,50.8341],[18.5622,50.8089],[18.5046,50.801],[18.5501,50.7596],[18.5806,50.7518],[18.552,50.7496],[18.5483,50.732],[18.509,50.7261],[18.5069,50.7132],[18.4839,50.7083],[18.5009,50.6938],[18.4838,50.6856],[18.5039,50.6737],[18.4942,50.6643],[18.5227,50.6596],[18.5064,50.6414],[18.5174,50.6255],[18.5873,50.6138],[18.6017,50.6045],[18.5918,50.5742],[18.6162,50.5692],[18.6043,50.5494],[18.559,50.5401],[18.4779,50.5527],[18.4356,50.5447],[18.4299,50.5316],[18.4479,50.4994],[18.4665,50.4995],[18.486,50.4699],[18.4813,50.4583],[18.452,50.4626],[18.4526,50.4769],[18.44,50.4807],[18.3796,50.4788],[18.3872,50.4323],[18.3656,50.4245],[18.3936,50.3915],[18.3768,50.3803],[18.3874,50.3701],[18.3577,50.3566],[18.4057,50.3243],[18.3921,50.3134],[18.4076,50.2899],[18.3939,50.2754],[18.427,50.2687],[18.4258,50.249],[18.3624,50.2564],[18.3621,50.2473],[18.2524,50.2226],[18.2367,50.2142],[18.2491,50.1926],[18.1335,50.1844],[18.1105,50.1673],[18.1011,50.1777],[18.0619,50.1757],[18.0564,50.1606],[18.066,50.157],[18.0502,50.1381],[18.0682,50.1297],[18.0608,50.116],[18.072,50.109],[18.0345,50.0659],[18.0894,50.0441],[18.0849,50.0341],[18.1032,50.0226],[18.0933,50.015],[18.117,49.9942],[18.1311,49.9981],[18.1538,49.9824],[18.1731,50.0003],[18.2065,49.9979],[18.2143,49.972],[18.278,49.9635],[18.2792,49.9401],[18.3217,49.9159],[18.3501,49.9338],[18.3378,49.9459],[18.4308,49.9382],[18.4851,49.9063],[18.5295,49.8998],[18.547,49.9091],[18.5443,49.9261],[18.5721,49.9217],[18.5801,49.9055],[18.5657,49.8807],[18.6057,49.8616],[18.5837,49.8523],[18.5893,49.8455],[18.5701,49.827],[18.6291,49.7473],[18.6252,49.7224],[18.6682,49.7034],[18.7065,49.7044],[18.7192,49.6838],[18.7415,49.6764],[18.8046,49.6789],[18.8232,49.6041],[18.8391,49.5953],[18.8376,49.5622],[18.8592,49.5506],[18.8373,49.5236],[18.9417,49.5189],[18.9716,49.5043],[18.9608,49.4547],[18.9883,49.4318],[18.9687,49.4133],[18.9799,49.3952],[19.035,49.3957],[19.0727,49.418],[19.1224,49.4026],[19.1876,49.4097],[19.1974,49.4146],[19.1857,49.4347],[19.2253,49.4543],[19.2336,49.5109],[19.2607,49.5312],[19.3624,49.5361],[19.3714,49.5674],[19.4409,49.598],[19.4485,49.6138],[19.4674,49.6138]]]}},{"properties":{"JPT_KOD_JE":"10","JPT_NAZWA_":"łódzkie"},"geometry":{"type":"Polygon","coordinates":[[[19.8778,52.2891],[19.8475,52.2721],[19.8162,52.2839],[19.7357,52.2589],[19.6993,52.2785],[19.6895,52.2595],[19.6483,52.2537],[19.6238,52.264],[19.6344,52.2744],[19.6137,52.2764],[19.616,52.2882],[19.5169,52.3051],[19.4915,52.3203],[19.5021,52.3333],[19.4549,52.3501],[19.4261,52.3373],[19.3222,52.3484],[19.3234,52.369],[19.2906,52.3726],[19.308,52.3874],[19.2727,52.3939],[19.2367,52.3622],[19.2101,52.3656],[19.2183,52.3412],[19.1996,52.36],[19.1596,52.3408],[19.1008,52.3479],[19.0471,52.3328],[19.045,52.3185],[19.0312,52.318],[19.0457,52.2957],[19.0301,52.2731],[19.1003,52.2659],[19.1025,52.2425],[19.0709,52.2284],[19.0898,52.2067],[18.9922,52.2145],[18.924,52.1963],[18.9111,52.1327],[18.9498,52.1193],[18.94,52.1011],[18.9308,52.1043],[18.9251,52.0793],[18.8592,52.0869],[18.8278,52.0642],[18.7865,52.061],[18.7528,52.0765],[18.7194,52.0598],[18.7165,52.0323],[18.7346,52.0027],[18.7171,51.9929],[18.7332,51.9682],[18.715,51.9682],[18.7298,51.9547],[18.7382,51.9627],[18.7361,51.9446],[18.7679,51.9278],[18.721,51.8735],[18.6968,51.8657],[18.6886,51.8225],[18.6132,51.8344],[18.5949,51.8481],[18.5227,51.8344],[18.5073,51.8544],[18.4721,51.851],[18.4638,51.8345],[18.4719,51.8199],[18.4393,51.8255],[18.4443,51.7985],[18.4093,51.7917],[18.4322,51.7648],[18.4049,51.7499],[18.4235,51.7359],[18.4027,51.7201],[18.4137,51.7046],[18.3642,51.6817],[18.3553,51.6605],[18.3803,51.6468],[18.35,51.6269],[18.3684,51.6174],[18.3487,51.6014],[18.3786,51.5923],[18.3648,51.5645],[18.373,51.5474],[18.3585,51.5362],[18.3801,51.5182],[18.3828,51.4773],[18.3562,51.4643],[18.3263,51.4198],[18.2127,51.4543],[18.1882,51.4412],[18.2114,51.4235],[18.1929,51.3876],[18.1492,51.3915],[18.1351,51.3608],[18.0745,51.3499],[18.1128,51.3108],[18.12,51.2866],[18.105,51.2855],[18.1163,51.2757],[18.1034,51.2683],[18.11,51.2602],[18.1703,51.2714],[18.1675,51.2429],[18.1796,51.2222],[18.1621,51.2055],[18.1621,51.1923],[18.1736,51.1919],[18.1635,51.1677],[18.2595,51.1577],[18.3053,51.1353],[18.3652,51.1382],[18.4359,51.1143],[18.4645,51.12],[18.4895,51.0907],[18.5195,51.109],[18.5208,51.1403],[18.5495,51.1407],[18.5776,51.082],[18.6235,51.0769],[18.6607,51.0546],[18.8166,51.0729],[18.8933,51.0602],[18.923,51.0984],[19.0116,51.0664],[19.0157,51.0527],[19.0511,51.0426],[19.0561,51.0242],[19.0818,51.035],[19.1236,50.9996],[19.1497,51.0096],[19.1449,51.0018],[19.2065,50.9855],[19.2407,50.9904],[19.2562,51.0063],[19.2442,51.0368],[19.3227,51.0461],[19.3313,51.0389],[19.319,51.0196],[19.3622,51.0039],[19.3562,50.9926],[19.3892,51.0012],[19.4106,50.9807],[19.4034,50.975],[19.4322,50.9649],[19.4381,50.9438],[19.4696,50.9174],[19.4711,50.8859],[19.5091,50.8811],[19.5775,50.9072],[19.6139,50.8773],[19.6615,50.8743],[19.6614,50.8545],[19.695,50.8435],[19.7278,50.8432],[19.7866,50.8871],[19.7968,50.9084],[19.841,50.9233],[19.8488,50.9357],[19.8295,50.9677],[19.8637,51.0061],[19.8777,51.0481],[19.8972,51.0286],[19.9369,51.0246],[19.9357,51.0111],[19.9484,51.0131],[19.9641,50.9877],[20.0175,50.9624],[20.0346,50.9723],[20.0562,51.0577],[20.0454,51.0686],[19.9818,51.0732],[19.9929,51.1004],[19.9859,51.1346],[20.0258,51.1647],[19.9941,51.184],[20.0535,51.2027],[20.1195,51.1893],[20.1759,51.1963],[20.1788,51.2071],[20.232,51.2011],[20.2605,51.2157],[20.243,51.2426],[20.2457,51.2565],[20.2605,51.2588],[20.278,51.2443],[20.3344,51.2547],[20.3711,51.2366],[20.3753,51.2618],[20.3904,51.2722],[20.3644,51.3105],[20.4327,51.3343],[20.4219,51.363],[20.4467,51.41],[20.4803,51.4097],[20.492,51.4233],[20.4877,51.441],[20.534,51.4627],[20.5199,51.5098],[20.4526,51.5036],[20.4677,51.5609],[20.4607,51.5744],[20.4333,51.5753],[20.4296,51.5994],[20.4151,51.6043],[20.4253,51.6112],[20.4187,51.6303],[20.3851,51.6417],[20.3953,51.647],[20.3904,51.6599],[20.467,51.6972],[20.4877,51.6836],[20.5145,51.6855],[20.5227,51.6657],[20.6203,51.6576],[20.6532,51.6772],[20.6584,51.7242],[20.5826,51.748],[20.595,51.7693],[20.5816,51.8111],[20.5575,51.8188],[20.6195,51.8204],[20.5997,51.8274],[20.6054,51.8496],[20.5906,51.8494],[20.5691,51.8877],[20.4983,51.8895],[20.4794,51.9],[20.4909,51.9104],[20.4755,51.9311],[20.4394,51.9435],[20.4136,51.9304],[20.3815,51.9425],[20.3726,51.9236],[20.3239,51.922],[20.3182,51.9123],[20.301,51.9132],[20.31,51.935],[20.2427,51.9345],[20.2407,51.951],[20.294,51.9671],[20.2715,51.9713],[20.2551,51.9956],[20.2624,52.0004],[20.2256,52.005],[20.1987,52.0256],[20.2531,52.0553],[20.2458,52.0754],[20.2699,52.0771],[20.2689,52.1007],[20.2528,52.1168],[20.2023,52.1147],[20.1606,52.1513],[20.091,52.1526],[20.0621,52.1881],[20.0805,52.233],[20.0376,52.2467],[20.0421,52.2577],[19.9651,52.2683],[19.9593,52.2855],[19.9026,52.3086],[19.8617,52.2909],[19.8778,52.2891]]]}},{"properties":{"JPT_KOD_JE":"12","JPT_NAZWA_":"małopolskie"},"geometry":{"type":"Polygon","coordinates":[[[20.0878,49.1836],[20.1008,49.2501],[20.1287,49.2771],[20.146,49.318],[20.1633,49.3061],[20.1758,49.3142],[20.1706,49.3277],[20.2219,49.3518],[20.3142,49.3435],[20.3307,49.3903],[20.3175,49.3887],[20.3224,49.4019],[20.3617,49.3982],[20.3757,49.4079],[20.393,49.3906],[20.4204,49.4054],[20.4333,49.3966],[20.4348,49.418],[20.4642,49.416],[20.5762,49.3762],[20.6136,49.4018],[20.6149,49.4178],[20.6508,49.401],[20.7229,49.4197],[20.7582,49.4002],[20.7475,49.3923],[20.7578,49.3745],[20.8093,49.3594],[20.7978,49.3581],[20.7987,49.3426],[20.8397,49.3349],[20.8681,49.346],[20.8824,49.3331],[20.8779,49.3203],[20.903,49.3238],[20.9305,49.2966],[20.9866,49.3066],[20.9882,49.3271],[21.0439,49.3654],[21.0941,49.3651],[21.1041,49.3764],[21.0543,49.4042],[21.0472,49.4169],[21.0565,49.4217],[21.1137,49.4239],[21.124,49.4366],[21.1814,49.4041],[21.208,49.4025],[21.2341,49.4375],[21.2775,49.4609],[21.3987,49.4338],[21.3922,49.4558],[21.4114,49.4678],[21.3889,49.4854],[21.4166,49.4974],[21.3929,49.5115],[21.3809,49.5385],[21.3598,49.5431],[21.3795,49.5703],[21.3267,49.5937],[21.3627,49.6338],[21.3428,49.6582],[21.3468,49.69],[21.3204,49.6984],[21.331,49.7197],[21.3102,49.7488],[21.2578,49.7521],[21.2418,49.7761],[21.2806,49.8057],[21.3084,49.7961],[21.3489,49.8147],[21.2975,49.8428],[21.2247,49.853],[21.2254,49.8841],[21.2796,49.892],[21.2847,49.9241],[21.1797,49.9283],[21.1507,49.9761],[21.1544,50.0034],[21.1929,50.0293],[21.1446,50.0493],[21.1797,50.0761],[21.1601,50.0895],[21.199,50.095],[21.1769,50.1118],[21.1929,50.1202],[21.1485,50.1264],[21.146,50.1345],[21.1757,50.1427],[21.1524,50.1476],[21.1708,50.1769],[21.1709,50.2086],[21.1422,50.2377],[21.1821,50.2393],[21.1481,50.2553],[21.1838,50.298],[21.2225,50.3109],[21.2083,50.3549],[21.188,50.3504],[21.1766,50.3298],[21.132,50.3543],[21.0617,50.317],[20.9552,50.316],[20.9319,50.2981],[20.8929,50.306],[20.8549,50.2961],[20.8358,50.2733],[20.7899,50.2896],[20.728,50.2503],[20.7295,50.2309],[20.6797,50.2144],[20.6744,50.2019],[20.6328,50.2104],[20.5724,50.1866],[20.5576,50.2015],[20.5129,50.186],[20.4697,50.2008],[20.4737,50.1913],[20.4155,50.1912],[20.4102,50.2118],[20.3744,50.2169],[20.3975,50.2415],[20.3331,50.2675],[20.3617,50.2811],[20.341,50.2871],[20.344,50.3054],[20.2926,50.3222],[20.3033,50.3357],[20.2978,50.3522],[20.3372,50.3623],[20.2898,50.4191],[20.2638,50.4303],[20.2727,50.4699],[20.2258,50.4781],[20.2054,50.4957],[20.1068,50.4862],[20.0871,50.4896],[20.097,50.4961],[20.0757,50.5099],[20.0282,50.5009],[19.9709,50.5205],[19.95,50.5048],[19.9706,50.474],[19.9005,50.4735],[19.8921,50.4662],[19.8998,50.4534],[19.8552,50.4478],[19.8535,50.4351],[19.7019,50.4482],[19.6652,50.4237],[19.6717,50.4158],[19.6467,50.4106],[19.6058,50.4042],[19.5186,50.4167],[19.4876,50.397],[19.4917,50.366],[19.4565,50.3663],[19.4822,50.3569],[19.4839,50.3236],[19.451,50.3189],[19.4153,50.3317],[19.3984,50.3084],[19.4094,50.2993],[19.3816,50.273],[19.3591,50.2592],[19.3241,50.2588],[19.441,50.2259],[19.4025,50.2019],[19.337,50.1897],[19.3664,50.1798],[19.3487,50.1733],[19.3499,50.1505],[19.2706,50.1437],[19.2778,50.1197],[19.2592,50.117],[19.2494,50.1307],[19.2119,50.0757],[19.2311,50.0673],[19.1536,50.053],[19.1113,49.9959],[19.1201,49.9861],[19.1103,49.9773],[19.1242,49.9666],[19.0833,49.9508],[19.1265,49.9383],[19.1849,49.95],[19.1968,49.901],[19.1945,49.886],[19.1571,49.8651],[19.1709,49.853],[19.2026,49.8716],[19.2709,49.8607],[19.2946,49.85],[19.2866,49.8164],[19.3168,49.7779],[19.3661,49.7777],[19.3995,49.7617],[19.415,49.7753],[19.4314,49.7622],[19.4446,49.7349],[19.3738,49.6926],[19.4138,49.6728],[19.4594,49.6764],[19.4778,49.6608],[19.4685,49.6439],[19.4808,49.6244],[19.4684,49.5965],[19.5293,49.573],[19.5304,49.5358],[19.5815,49.4554],[19.6114,49.4469],[19.6411,49.4576],[19.6475,49.4332],[19.6346,49.4125],[19.719,49.3867],[19.7463,49.4079],[19.7906,49.4107],[19.805,49.3228],[19.7926,49.3026],[19.8228,49.2768],[19.7925,49.268],[19.7663,49.2346],[19.7631,49.2076],[19.8641,49.1967],[19.9019,49.213],[19.9032,49.2302],[19.9322,49.2365],[19.9816,49.2318],[20.0205,49.2015],[20.0878,49.1836]]]}},{"properties":{"JPT_KOD_JE":"28","JPT_NAZWA_":"warmińsko-mazurskie"},"geometry":{"type":"Polygon","coordinates":[[[21.613,53.4808],[21.6947,53.4921],[21.8583,53.4589],[21.891,53.4665],[21.902,53.4932],[21.9356,53.5114],[21.9899,53.5221],[22.0307,53.4971],[22.0585,53.5295],[22.1747,53.5578],[22.2851,53.6232],[22.3266,53.6318],[22.423,53.6815],[22.4448,53.6723],[22.4406,53.6648],[22.473,53.6631],[22.4725,53.699],[22.5142,53.6992],[22.5847,53.7343],[22.6067,53.717],[22.6293,53.7564],[22.6444,53.7492],[22.6968,53.7616],[22.7268,53.8039],[22.7267,53.8332],[22.779,53.8656],[22.7816,53.9197],[22.6965,53.9735],[22.6707,54.0289],[22.6008,54.0519],[22.6038,54.0819],[22.6355,54.093],[22.6361,54.1079],[22.5914,54.1507],[22.5471,54.1377],[22.4839,54.2081],[22.5188,54.2178],[22.5319,54.2489],[22.559,54.2474],[22.5796,54.2652],[22.6107,54.2599],[22.6447,54.2878],[22.6929,54.2754],[22.7513,54.2982],[22.7791,54.2936],[22.7928,54.3256],[22.7765,54.328],[22.8061,54.3495],[22.785,54.3638],[21.4461,54.3182],[20.9513,54.3571],[20.6311,54.3663],[20.332,54.4011],[19.6487,54.4533],[19.6357,54.3922],[19.2583,54.2817],[19.2534,54.2703],[19.3015,54.2443],[19.3259,54.2],[19.247,54.1672],[19.2576,54.1508],[19.2173,54.1156],[19.2555,54.0857],[19.2207,54.0695],[19.2747,54.053],[19.2822,54.0418],[19.259,54.0357],[19.279,54.0129],[19.3201,54.0271],[19.3602,54.0045],[19.4107,53.9994],[19.3778,53.9849],[19.3659,53.9607],[19.3737,53.9354],[19.4168,53.9263],[19.4587,53.9421],[19.5531,53.9479],[19.5821,53.9395],[19.5813,53.9271],[19.556,53.9258],[19.5526,53.8942],[19.4796,53.8168],[19.5003,53.8066],[19.4719,53.7849],[19.4806,53.7771],[19.4542,53.7976],[19.3235,53.8141],[19.2997,53.782],[19.2917,53.7414],[19.213,53.6914],[19.2237,53.6687],[19.2146,53.6694],[19.2123,53.6434],[19.1791,53.6403],[19.1276,53.6022],[19.1293,53.5883],[19.1997,53.5701],[19.1892,53.5478],[19.2079,53.5481],[19.219,53.5247],[19.1892,53.5116],[19.2256,53.4888],[19.2363,53.4683],[19.226,53.4533],[19.2465,53.4553],[19.2422,53.4431],[19.2546,53.4315],[19.2332,53.4134],[19.2591,53.3965],[19.2912,53.3892],[19.3074,53.4115],[19.3689,53.4129],[19.3894,53.3913],[19.4444,53.376],[19.434,53.3578],[19.4732,53.3716],[19.4852,53.36],[19.5199,53.3703],[19.528,53.3504],[19.5201,53.3304],[19.6415,53.3446],[19.6901,53.3363],[19.6898,53.3068],[19.7181,53.3021],[19.7122,53.2886],[19.7286,53.2744],[19.6833,53.2584],[19.6891,53.2361],[19.7436,53.2282],[19.7523,53.2117],[19.7417,53.1888],[19.7616,53.1518],[19.8388,53.1414],[19.8389,53.1632],[19.8254,53.1733],[19.8931,53.2132],[19.9179,53.2065],[19.9074,53.177],[19.9782,53.1439],[20.1042,53.1681],[20.1439,53.1411],[20.1653,53.1558],[20.2902,53.1391],[20.3538,53.1471],[20.3608,53.155],[20.3261,53.1606],[20.3763,53.1774],[20.4584,53.2468],[20.4754,53.2341],[20.5547,53.2245],[20.5749,53.2404],[20.6091,53.239],[20.6119,53.2523],[20.6572,53.2515],[20.6924,53.3026],[20.7366,53.3045],[20.7425,53.318],[20.8472,53.2925],[20.8722,53.3211],[20.9061,53.3102],[20.9065,53.3207],[20.9269,53.3202],[20.9095,53.3427],[20.9363,53.3598],[20.9991,53.3611],[21.0524,53.3344],[21.2497,53.4196],[21.2815,53.4268],[21.2918,53.4088],[21.3026,53.4239],[21.3516,53.4143],[21.436,53.4363],[21.4263,53.4489],[21.4459,53.4459],[21.4347,53.4632],[21.613,53.4808]]]}},{"properties":{"JPT_KOD_JE":"14","JPT_NAZWA_":"mazowieckie"},"geometry":{"type":"Polygon","coordinates":[[[20.6119,53.2523],[20.6091,53.239],[20.5749,53.2404],[20.5547,53.2245],[20.5315,53.2324],[20.5256,53.2228],[20.4584,53.2468],[20.3763,53.1774],[20.3261,53.1606],[20.3608,53.155],[20.3538,53.1471],[20.2902,53.1391],[20.1653,53.1558],[20.1439,53.1411],[20.1042,53.1681],[19.9782,53.1439],[19.9074,53.177],[19.9179,53.2065],[19.8931,53.2132],[19.8254,53.1733],[19.8389,53.1632],[19.8388,53.1414],[19.7776,53.155],[19.7326,53.1445],[19.712,53.1347],[19.7105,53.1215],[19.6847,53.1231],[19.6671,53.1061],[19.6342,53.1117],[19.6607,53.069],[19.6468,53.0663],[19.6522,53.0378],[19.6812,53.0266],[19.6686,52.9832],[19.6847,52.963],[19.6713,52.9556],[19.5547,52.9901],[19.5825,52.9569],[19.5289,52.9364],[19.4453,52.9474],[19.4508,52.9255],[19.4649,52.9196],[19.4586,52.9068],[19.5109,52.8618],[19.4749,52.8653],[19.4634,52.8559],[19.473,52.8515],[19.423,52.8327],[19.4238,52.8156],[19.4657,52.8045],[19.4677,52.786],[19.4945,52.7782],[19.5065,52.762],[19.499,52.7515],[19.5195,52.7425],[19.5011,52.737],[19.5026,52.715],[19.5271,52.7062],[19.4413,52.723],[19.4369,52.6812],[19.4456,52.6789],[19.4162,52.6717],[19.403,52.6445],[19.3733,52.6378],[19.3713,52.6248],[19.425,52.6114],[19.4193,52.5994],[19.3983,52.5934],[19.3906,52.5734],[19.3411,52.5671],[19.3554,52.5371],[19.3488,52.5281],[19.3196,52.5349],[19.3919,52.5141],[19.3633,52.5031],[19.3579,52.4816],[19.3389,52.4798],[19.3194,52.4488],[19.2592,52.4426],[19.2966,52.4237],[19.2892,52.3927],[19.3089,52.3816],[19.2906,52.3726],[19.3234,52.369],[19.3222,52.3484],[19.4261,52.3373],[19.4549,52.3501],[19.5021,52.3333],[19.4915,52.3203],[19.5169,52.3051],[19.616,52.2882],[19.6137,52.2764],[19.6344,52.2744],[19.6238,52.264],[19.6345,52.2562],[19.6895,52.2595],[19.6993,52.2785],[19.7357,52.2589],[19.8162,52.2839],[19.8475,52.2721],[19.8749,52.2853],[19.8617,52.2909],[19.8856,52.3098],[19.9361,52.2997],[19.9651,52.2683],[20.0421,52.2577],[20.0376,52.2467],[20.0805,52.233],[20.0621,52.1881],[20.091,52.1526],[20.1606,52.1513],[20.2023,52.1147],[20.2528,52.1168],[20.2689,52.1007],[20.2699,52.0771],[20.2433,52.0731],[20.2531,52.0553],[20.1987,52.0256],[20.2256,52.005],[20.2624,52.0004],[20.2551,51.9956],[20.2715,51.9713],[20.294,51.9671],[20.2407,51.951],[20.2427,51.9345],[20.31,51.935],[20.301,51.9132],[20.3182,51.9123],[20.3239,51.922],[20.3726,51.9236],[20.3815,51.9425],[20.4136,51.9304],[20.4394,51.9435],[20.4755,51.9311],[20.4909,51.9104],[20.4794,51.9],[20.4983,51.8895],[20.5691,51.8877],[20.5906,51.8494],[20.6054,51.8496],[20.5997,51.8274],[20.6195,51.8204],[20.5575,51.8188],[20.5816,51.8111],[20.595,51.7693],[20.5826,51.748],[20.6388,51.7375],[20.6584,51.7242],[20.6593,51.6986],[20.6532,51.6772],[20.6203,51.6576],[20.5227,51.6657],[20.5145,51.6855],[20.4877,51.6836],[20.467,51.6972],[20.3904,51.6599],[20.3953,51.647],[20.3851,51.6417],[20.4187,51.6303],[20.4253,51.6112],[20.4151,51.6043],[20.4296,51.5994],[20.4333,51.5753],[20.4607,51.5744],[20.4677,51.5609],[20.4526,51.5036],[20.5199,51.5098],[20.534,51.4627],[20.4877,51.441],[20.492,51.4233],[20.4803,51.4097],[20.4467,51.41],[20.4229,51.3536],[20.4328,51.3394],[20.5072,51.3314],[20.5128,51.3087],[20.4969,51.3102],[20.4945,51.2988],[20.5333,51.2765],[20.5248,51.2604],[20.5391,51.2546],[20.5461,51.2304],[20.6072,51.2469],[20.633,51.2234],[20.7003,51.196],[20.6855,51.1512],[20.6974,51.149],[20.7184,51.1727],[20.7822,51.1453],[20.813,51.1458],[20.8216,51.1784],[20.8798,51.1544],[20.9207,51.1953],[21.0008,51.1596],[20.9985,51.1445],[21.0229,51.1586],[21.0566,51.1571],[21.0734,51.1858],[21.0703,51.2114],[21.1199,51.1887],[21.0912,51.1551],[21.1342,51.1285],[21.1641,51.1285],[21.154,51.1255],[21.1528,51.0803],[21.3533,51.0852],[21.3536,51.0671],[21.3831,51.0583],[21.3818,51.0406],[21.4636,51.0131],[21.5046,51.0317],[21.4899,51.0397],[21.5169,51.0365],[21.4996,51.0451],[21.513,51.0561],[21.5421,51.057],[21.5446,51.0478],[21.6302,51.0634],[21.6121,51.076],[21.6763,51.078],[21.7052,51.0427],[21.7776,51.0417],[21.7851,51.0689],[21.803,51.0721],[21.7905,51.1161],[21.7994,51.1348],[21.7849,51.1504],[21.7886,51.2017],[21.8166,51.2306],[21.8082,51.2543],[21.8562,51.2743],[21.8382,51.2876],[21.8229,51.2807],[21.7831,51.2938],[21.8196,51.2999],[21.8283,51.3393],[21.8537,51.3519],[21.8384,51.378],[21.816,51.3716],[21.7896,51.3962],[21.7685,51.3911],[21.7613,51.4058],[21.8013,51.4276],[21.8392,51.4176],[21.8732,51.4749],[21.8488,51.4836],[21.8553,51.5104],[21.8238,51.5622],[21.6961,51.5701],[21.6556,51.5824],[21.6484,51.603],[21.6155,51.6176],[21.6401,51.6259],[21.6362,51.6543],[21.6483,51.6599],[21.7221,51.6374],[21.7267,51.6181],[21.7492,51.612],[21.76,51.6404],[21.8308,51.6483],[21.8406,51.6673],[21.8778,51.6766],[21.8825,51.694],[21.9033,51.7042],[21.8768,51.7117],[21.8708,51.7328],[21.8357,51.7438],[21.8666,51.7687],[21.8973,51.7688],[21.9529,51.7956],[21.9274,51.8379],[21.871,51.8297],[21.8453,51.8412],[21.8904,51.8571],[21.8972,51.8832],[21.9121,51.8865],[21.908,51.903],[21.8856,51.9119],[21.89,51.9284],[21.8664,51.9434],[21.8803,51.971],[21.934,51.9932],[21.967,51.9888],[22.0298,52.0215],[22.1137,52.0023],[22.1374,52.0062],[22.1519,52.0284],[22.2537,52.0045],[22.2975,52.0374],[22.3227,52.0369],[22.316,52.014],[22.3449,51.9968],[22.3843,52.0163],[22.4349,52.0188],[22.496,52.069],[22.5159,52.0684],[22.5475,52.0445],[22.6083,52.037],[22.6229,52.0187],[22.6644,52.0474],[22.6667,52.0795],[22.6481,52.0906],[22.6987,52.1175],[22.6983,52.1085],[22.7539,52.095],[22.7871,52.0681],[22.8307,52.0814],[22.8499,52.0656],[22.9021,52.0635],[22.9074,52.077],[22.8875,52.092],[22.893,52.102],[22.928,52.1116],[22.9501,52.1022],[22.9682,52.1154],[22.933,52.1365],[22.9859,52.1589],[22.977,52.1722],[23.0715,52.1704],[23.0397,52.1839],[23.0313,52.2165],[23.0781,52.2349],[23.1284,52.2878],[23.1097,52.2999],[23.0725,52.2816],[23.0514,52.2854],[23.0589,52.3041],[23.0484,52.3214],[22.997,52.3316],[22.9572,52.3682],[22.9197,52.3745],[22.8513,52.3588],[22.7526,52.384],[22.7298,52.3663],[22.7067,52.3922],[22.6133,52.3881],[22.5678,52.4028],[22.5419,52.4242],[22.5542,52.4632],[22.5289,52.4623],[22.512,52.4813],[22.5267,52.5212],[22.4567,52.5868],[22.4086,52.6097],[22.4736,52.6462],[22.4501,52.6543],[22.4351,52.6962],[22.4607,52.7707],[22.4537,52.7882],[22.3788,52.7944],[22.3826,52.7776],[22.3446,52.7778],[22.3344,52.7405],[22.3037,52.748],[22.3075,52.7745],[22.2842,52.778],[22.2502,52.8273],[22.2612,52.8442],[22.2747,52.8318],[22.3051,52.8393],[22.3074,52.8577],[22.2783,52.8481],[22.292,52.8709],[22.2794,52.8861],[22.2509,52.8764],[22.2072,52.883],[22.2097,52.8545],[22.1741,52.8581],[22.1242,52.8427],[22.1014,52.862],[22.084,52.8418],[22.0379,52.8511],[22.0272,52.8647],[22.0386,52.8822],[22.0077,52.8763],[22.0104,52.8997],[21.9917,52.9197],[22.0288,52.9385],[21.9884,52.9574],[22.0018,52.9723],[21.9187,52.9889],[21.8784,53.0158],[21.8977,53.0458],[21.9407,53.038],[21.9226,53.0462],[21.9379,53.075],[21.9188,53.079],[21.8982,53.0607],[21.8726,53.0588],[21.8099,53.1138],[21.7361,53.1092],[21.695,53.1377],[21.7068,53.1659],[21.6696,53.2083],[21.6891,53.215],[21.6267,53.2662],[21.6583,53.2618],[21.6598,53.2778],[21.6451,53.2835],[21.6611,53.295],[21.6594,53.3165],[21.6808,53.3058],[21.7354,53.3127],[21.6928,53.3358],[21.6523,53.3313],[21.6694,53.3361],[21.656,53.3528],[21.684,53.3681],[21.6544,53.3722],[21.6524,53.3972],[21.6267,53.4073],[21.625,53.4285],[21.6073,53.4357],[21.5982,53.4802],[21.613,53.4808],[21.4347,53.4632],[21.4459,53.4459],[21.4263,53.4489],[21.436,53.4363],[21.3516,53.4143],[21.3026,53.4239],[21.2918,53.4088],[21.2815,53.4268],[21.2497,53.4196],[21.0524,53.3344],[20.9991,53.3611],[20.9363,53.3598],[20.9095,53.3427],[20.9269,53.3202],[20.9065,53.3207],[20.9061,53.3102],[20.8722,53.3211],[20.8472,53.2925],[20.7425,53.318],[20.7366,53.3045],[20.6924,53.3026],[20.6572,53.2515],[20.6119,53.2523]]]}},{"properties":{"JPT_KOD_JE":"26","JPT_NAZWA_":"świętokrzyskie"},"geometry":{"type":"Polygon","coordinates":[[[21.2083,50.3549],[21.3112,50.4217],[21.4437,50.4565],[21.4427,50.4847],[21.4541,50.4941],[21.5538,50.5205],[21.604,50.5212],[21.6575,50.573],[21.6694,50.605],[21.7483,50.6552],[21.7801,50.6451],[21.7863,50.68],[21.8235,50.6947],[21.869,50.8136],[21.8423,50.8402],[21.8474,50.8617],[21.8129,50.9345],[21.8207,51.0046],[21.8036,51.0298],[21.8259,51.0439],[21.8216,51.0587],[21.7851,51.0689],[21.7776,51.0417],[21.7521,51.0374],[21.7052,51.0427],[21.6763,51.078],[21.6121,51.076],[21.6302,51.0634],[21.5446,51.0478],[21.5421,51.057],[21.513,51.0561],[21.4996,51.0451],[21.5169,51.0365],[21.4899,51.0397],[21.5046,51.0317],[21.4636,51.0131],[21.3818,51.0406],[21.3831,51.0583],[21.3536,51.0671],[21.3533,51.0852],[21.1528,51.0803],[21.154,51.1255],[21.1641,51.1285],[21.1342,51.1285],[21.0912,51.1551],[21.1199,51.1887],[21.0703,51.2114],[21.0734,51.1858],[21.0566,51.1571],[21.0229,51.1586],[20.9985,51.1445],[21.0008,51.1596],[20.9207,51.1953],[20.8798,51.1544],[20.8216,51.1784],[20.813,51.1458],[20.7822,51.1453],[20.7184,51.1727],[20.6974,51.149],[20.6855,51.1512],[20.7003,51.196],[20.633,51.2234],[20.6072,51.2469],[20.5461,51.2304],[20.5391,51.2546],[20.5248,51.2604],[20.5333,51.2765],[20.4945,51.2988],[20.4969,51.3102],[20.5128,51.3087],[20.5072,51.3314],[20.4329,51.3424],[20.4104,51.3186],[20.3644,51.3105],[20.3904,51.2722],[20.3753,51.2618],[20.3711,51.2366],[20.3344,51.2547],[20.278,51.2443],[20.2605,51.2588],[20.2457,51.2565],[20.243,51.2426],[20.2605,51.2157],[20.232,51.2011],[20.1788,51.2071],[20.1759,51.1963],[20.1195,51.1893],[20.0535,51.2027],[19.9941,51.184],[20.0258,51.1647],[19.9859,51.1346],[19.9929,51.1004],[19.9818,51.0732],[20.0454,51.0686],[20.0562,51.0577],[20.048,51.0094],[20.0326,50.9957],[20.0375,50.9764],[20.0175,50.9624],[19.9559,50.9921],[19.9369,51.0246],[19.8972,51.0286],[19.8752,51.0469],[19.8637,51.0061],[19.8295,50.9677],[19.8488,50.9357],[19.841,50.9233],[19.7968,50.9084],[19.7866,50.8871],[19.7471,50.866],[19.8054,50.8468],[19.8322,50.8197],[19.8186,50.8207],[19.8152,50.803],[19.7842,50.8178],[19.7761,50.7995],[19.7954,50.7837],[19.7647,50.7777],[19.7417,50.7547],[19.7343,50.7697],[19.7058,50.7618],[19.7129,50.7292],[19.755,50.716],[19.8108,50.7254],[19.8083,50.7059],[19.8717,50.693],[19.8644,50.6643],[19.837,50.6704],[19.8352,50.6514],[19.9222,50.6394],[19.8984,50.616],[19.8619,50.6217],[19.8409,50.5907],[19.804,50.5656],[19.7897,50.5685],[19.7887,50.5545],[19.9022,50.5393],[19.9117,50.5118],[19.9335,50.5033],[19.9875,50.5198],[20.0282,50.5009],[20.0757,50.5099],[20.097,50.4961],[20.0871,50.4896],[20.1068,50.4862],[20.2054,50.4957],[20.2258,50.4781],[20.2727,50.4699],[20.2638,50.4303],[20.2898,50.4191],[20.3372,50.3623],[20.2978,50.3522],[20.3033,50.3357],[20.2926,50.3222],[20.344,50.3054],[20.341,50.2871],[20.3617,50.2811],[20.3331,50.2675],[20.3975,50.2415],[20.3744,50.2169],[20.4102,50.2118],[20.4155,50.1912],[20.4737,50.1913],[20.4697,50.2008],[20.5129,50.186],[20.5576,50.2015],[20.5724,50.1866],[20.6328,50.2104],[20.6744,50.2019],[20.6797,50.2144],[20.7295,50.2309],[20.728,50.2503],[20.7899,50.2896],[20.8358,50.2733],[20.8549,50.2961],[20.8929,50.306],[20.9319,50.2981],[20.9552,50.316],[21.0617,50.317],[21.132,50.3543],[21.1766,50.3298],[21.188,50.3504],[21.2083,50.3549]]]}},{"properties":{"JPT_KOD_JE":"18","JPT_NAZWA_":"podkarpackie"},"geometry":{"type":"Polygon","coordinates":[[[22.5437,50.3563],[22.5018,50.3457],[22.4514,50.3708],[22.4529,50.3886],[22.4372,50.3997],[22.405,50.3982],[22.4119,50.4234],[22.4462,50.419],[22.4595,50.4341],[22.4444,50.4621],[22.4972,50.4552],[22.5099,50.4566],[22.5073,50.4675],[22.5303,50.4471],[22.5862,50.4773],[22.5115,50.4816],[22.577,50.5043],[22.5412,50.5057],[22.5288,50.5128],[22.5343,50.5375],[22.5121,50.5389],[22.5385,50.5498],[22.5362,50.5721],[22.4653,50.5919],[22.4201,50.5806],[22.3493,50.6141],[22.2497,50.6206],[22.2232,50.6598],[22.1418,50.6697],[22.1691,50.6889],[22.2014,50.7562],[22.1524,50.7718],[22.163,50.7973],[22.0521,50.8205],[21.9944,50.7832],[21.9724,50.7878],[21.9502,50.7716],[21.8754,50.7796],[21.8643,50.8027],[21.8235,50.6947],[21.7863,50.68],[21.7801,50.6451],[21.7483,50.6552],[21.7226,50.6454],[21.6694,50.605],[21.6575,50.573],[21.604,50.5212],[21.5538,50.5205],[21.4541,50.4941],[21.4427,50.4847],[21.4437,50.4565],[21.3112,50.4217],[21.281,50.4084],[21.277,50.3905],[21.2315,50.3743],[21.2083,50.3549],[21.2225,50.3109],[21.1838,50.298],[21.1481,50.2553],[21.1821,50.2393],[21.1422,50.2377],[21.1709,50.2086],[21.1708,50.1769],[21.1524,50.1476],[21.1757,50.1427],[21.146,50.1345],[21.1485,50.1264],[21.1929,50.1202],[21.1769,50.1118],[21.199,50.095],[21.1601,50.0895],[21.1797,50.0761],[21.1446,50.0493],[21.1929,50.0293],[21.1544,50.0034],[21.1507,49.9761],[21.1797,49.9283],[21.2847,49.9241],[21.2796,49.892],[21.2254,49.8841],[21.2247,49.853],[21.2975,49.8428],[21.3489,49.8147],[21.3084,49.7961],[21.2806,49.8057],[21.2418,49.7761],[21.2578,49.7521],[21.3102,49.7488],[21.331,49.7197],[21.3204,49.6984],[21.3468,49.69],[21.3428,49.6582],[21.3627,49.6338],[21.3267,49.5937],[21.3795,49.5703],[21.3598,49.5431],[21.3809,49.5385],[21.3929,49.5115],[21.4166,49.4974],[21.3889,49.4854],[21.4114,49.4678],[21.3922,49.4558],[21.3987,49.4338],[21.4341,49.4123],[21.467,49.4132],[21.4889,49.4291],[21.517,49.4178],[21.5303,49.4351],[21.6016,49.4353],[21.6309,49.4473],[21.6589,49.4168],[21.7235,49.4108],[21.7258,49.3992],[21.7634,49.3835],[21.778,49.356],[21.803,49.3822],[21.8402,49.3915],[21.859,49.3686],[21.8755,49.3736],[21.9004,49.3541],[21.9661,49.3451],[21.9832,49.3104],[22.0336,49.2791],[22.0303,49.2627],[22.0414,49.2545],[22.0302,49.2255],[22.062,49.2116],[22.1438,49.2005],[22.1878,49.1744],[22.2225,49.1845],[22.2359,49.1685],[22.2246,49.153],[22.3205,49.1356],[22.3662,49.1469],[22.4227,49.0995],[22.4553,49.1037],[22.4998,49.0859],[22.5825,49.0973],[22.6833,49.0389],[22.7179,49.0528],[22.755,49.0429],[22.7655,49.0535],[22.8132,49.0251],[22.8338,49.0261],[22.8474,49.0025],[22.8916,49.0077],[22.8781,49.0399],[22.8665,49.0409],[22.8758,49.0511],[22.8659,49.0689],[22.8928,49.0946],[22.8294,49.1125],[22.7934,49.138],[22.7893,49.1575],[22.7384,49.1595],[22.7475,49.1845],[22.7208,49.1657],[22.7075,49.1748],[22.7475,49.2165],[22.7149,49.2265],[22.7396,49.2473],[22.7468,49.3599],[22.6967,49.4951],[22.6512,49.5084],[22.6408,49.53],[22.6747,49.5492],[22.8056,49.6934],[22.8478,49.7101],[22.9016,49.7683],[22.9619,49.8047],[22.9707,49.8386],[22.9955,49.8422],[23.1149,49.9565],[23.213,50.0311],[23.216,50.0475],[23.2793,50.0863],[23.2792,50.0998],[23.4701,50.2179],[23.5479,50.2518],[23.5089,50.2613],[23.5139,50.2788],[23.5019,50.2845],[23.5199,50.2955],[23.47,50.2936],[23.4097,50.31],[23.4351,50.3478],[23.3789,50.3683],[23.3828,50.3833],[23.3667,50.3938],[23.3876,50.4054],[23.3581,50.4105],[23.2507,50.3593],[23.2196,50.3875],[23.1838,50.396],[23.019,50.2871],[22.8905,50.3015],[22.7516,50.3032],[22.7075,50.2914],[22.6076,50.3109],[22.6103,50.3299],[22.6872,50.3457],[22.6877,50.3565],[22.5437,50.3563]]]}},{"properties":{"JPT_KOD_JE":"20","JPT_NAZWA_":"podlaskie"},"geometry":{"type":"Polygon","coordinates":[[[23.3817,54.2282],[23.3375,54.2517],[23.2339,54.2609],[23.2024,54.2886],[23.1542,54.297],[23.1598,54.3096],[23.1404,54.3159],[23.0922,54.2985],[23.051,54.3124],[23.0464,54.3272],[23.0632,54.341],[22.9939,54.3619],[23.0102,54.3828],[22.8547,54.4104],[22.792,54.3633],[22.8061,54.3495],[22.7765,54.328],[22.7928,54.3256],[22.7791,54.2936],[22.7513,54.2982],[22.6929,54.2754],[22.6447,54.2878],[22.6107,54.2599],[22.5796,54.2652],[22.559,54.2474],[22.5319,54.2489],[22.5188,54.2178],[22.4939,54.2145],[22.4837,54.1996],[22.5077,54.1912],[22.5078,54.1756],[22.5369,54.1604],[22.5471,54.1377],[22.5914,54.1507],[22.6361,54.1079],[22.6355,54.093],[22.6038,54.0819],[22.6008,54.0519],[22.6707,54.0289],[22.6965,53.9735],[22.7816,53.9197],[22.779,53.8656],[22.7267,53.8332],[22.7268,53.8039],[22.6968,53.7616],[22.6444,53.7492],[22.6293,53.7564],[22.6067,53.717],[22.5847,53.7343],[22.5142,53.6992],[22.4725,53.699],[22.473,53.6631],[22.4406,53.6648],[22.4448,53.6723],[22.423,53.6815],[22.3266,53.6318],[22.2851,53.6232],[22.1747,53.5578],[22.0585,53.5295],[22.0307,53.4971],[21.9899,53.5221],[21.9356,53.5114],[21.902,53.4932],[21.891,53.4665],[21.8583,53.4589],[21.6867,53.4928],[21.5982,53.4802],[21.6267,53.4073],[21.6524,53.3972],[21.6544,53.3722],[21.684,53.3681],[21.656,53.3528],[21.6694,53.3361],[21.6523,53.3313],[21.6928,53.3358],[21.7354,53.3127],[21.6808,53.3058],[21.6594,53.3165],[21.6611,53.295],[21.6451,53.2835],[21.6598,53.2778],[21.6583,53.2618],[21.6267,53.2662],[21.6891,53.215],[21.6696,53.2083],[21.7068,53.1659],[21.695,53.1377],[21.7361,53.1092],[21.8099,53.1138],[21.8726,53.0588],[21.8982,53.0607],[21.9188,53.079],[21.9379,53.075],[21.9226,53.0462],[21.9407,53.038],[21.8977,53.0458],[21.8784,53.0158],[21.9187,52.9889],[22.0018,52.9723],[21.9884,52.9574],[22.0288,52.9385],[21.9917,52.9197],[22.0104,52.8997],[22.0077,52.8763],[22.0386,52.8822],[22.0272,52.8647],[22.0379,52.8511],[22.084,52.8418],[22.1014,52.862],[22.1242,52.8427],[22.1741,52.8581],[22.2097,52.8545],[22.2072,52.883],[22.2509,52.8764],[22.2794,52.8861],[22.292,52.8709],[22.2783,52.8481],[22.3074,52.8577],[22.3051,52.8393],[22.2747,52.8318],[22.2612,52.8442],[22.2502,52.8273],[22.2842,52.778],[22.3075,52.7745],[22.3037,52.748],[22.3344,52.7405],[22.3446,52.7778],[22.3826,52.7776],[22.3788,52.7944],[22.4537,52.7882],[22.4607,52.7707],[22.4351,52.6962],[22.4501,52.6543],[22.4736,52.6462],[22.4086,52.6097],[22.4567,52.5868],[22.5267,52.5212],[22.512,52.4813],[22.5289,52.4623],[22.5542,52.4632],[22.5419,52.4242],[22.5783,52.3953],[22.7067,52.3922],[22.7298,52.3663],[22.7526,52.384],[22.8513,52.3588],[22.9197,52.3745],[22.9572,52.3682],[22.997,52.3316],[23.0484,52.3214],[23.0588,52.2829],[23.1097,52.2999],[23.1461,52.2816],[23.1783,52.2831],[23.3567,52.469],[23.4666,52.5494],[23.6414,52.6075],[23.7562,52.6145],[23.8926,52.6797],[23.9386,52.7129],[23.9396,52.8132],[23.9246,52.8307],[23.9165,52.9388],[23.9463,52.9587],[23.9311,52.9762],[23.9254,53.0246],[23.91,53.0328],[23.9168,53.039],[23.8721,53.082],[23.9174,53.1568],[23.8684,53.1939],[23.8553,53.2318],[23.8187,53.244],[23.6597,53.5214],[23.5853,53.7057],[23.5821,53.7438],[23.549,53.7678],[23.552,53.8507],[23.5241,53.8626],[23.5155,53.9601],[23.4829,53.9909],[23.5249,54.0311],[23.5286,54.0658],[23.4926,54.117],[23.4858,54.1532],[23.459,54.1755],[23.4245,54.1775],[23.3817,54.2282]]]}},{"properties":{"JPT_KOD_JE":"06","JPT_NAZWA_":"lubelskie"},"geometry":{"type":"Polygon","coordinates":[[[23.5479,50.2518],[23.581,50.266],[23.6389,50.3205],[23.6863,50.3316],[23.7031,50.3753],[23.727,50.388],[23.8034,50.4048],[23.9975,50.4121],[24.0058,50.4354],[24.0345,50.4448],[24.0913,50.562],[24.0982,50.6374],[24.0802,50.6451],[24.0867,50.6691],[24.0622,50.678],[24.072,50.7206],[24.0184,50.7251],[24.0127,50.7581],[24.0238,50.7662],[23.9683,50.7763],[23.9575,50.7941],[23.9896,50.8375],[24.0968,50.8365],[24.1455,50.8649],[24.0523,50.8914],[23.9697,50.9509],[23.9568,50.9908],[23.9176,51.0059],[23.9354,51.0153],[23.9182,51.0254],[23.9315,51.0379],[23.914,51.0407],[23.9114,51.0742],[23.8764,51.0792],[23.8572,51.0995],[23.8504,51.1249],[23.8703,51.1399],[23.8618,51.1572],[23.8242,51.1617],[23.8089,51.1846],[23.7391,51.2155],[23.7256,51.2618],[23.7041,51.2818],[23.646,51.2918],[23.6361,51.3291],[23.6562,51.3391],[23.6668,51.3678],[23.6866,51.3686],[23.6769,51.3941],[23.6969,51.403],[23.7008,51.4209],[23.6768,51.4305],[23.6831,51.4453],[23.6513,51.4455],[23.6463,51.4577],[23.6703,51.4825],[23.6211,51.4959],[23.6247,51.5144],[23.6128,51.5288],[23.5651,51.5344],[23.5777,51.5579],[23.5425,51.6003],[23.5487,51.641],[23.5398,51.6549],[23.5578,51.6647],[23.5493,51.6867],[23.5604,51.6984],[23.5471,51.7238],[23.527,51.7298],[23.5614,51.7613],[23.5883,51.76],[23.6313,51.7815],[23.6407,51.7995],[23.6203,51.8315],[23.6015,51.8331],[23.6174,51.857],[23.6071,51.8763],[23.6317,51.8758],[23.6224,51.8839],[23.638,51.8945],[23.612,51.9174],[23.6447,51.9324],[23.6415,51.9484],[23.6268,51.9497],[23.6693,51.9647],[23.6654,51.9789],[23.689,51.9919],[23.658,52.0207],[23.6627,52.0399],[23.6435,52.0578],[23.6514,52.0752],[23.5986,52.1174],[23.5491,52.1099],[23.5417,52.1285],[23.487,52.1548],[23.5012,52.1789],[23.4712,52.1743],[23.4582,52.1846],[23.4228,52.1734],[23.3988,52.1788],[23.3962,52.2006],[23.3712,52.1965],[23.366,52.208],[23.2073,52.2257],[23.1941,52.2395],[23.2056,52.2572],[23.2012,52.2781],[23.1284,52.2878],[23.0781,52.2349],[23.0313,52.2165],[23.0397,52.1839],[23.0715,52.1704],[22.977,52.1722],[22.9859,52.1589],[22.933,52.1365],[22.9682,52.1154],[22.9501,52.1022],[22.928,52.1116],[22.893,52.102],[22.8875,52.092],[22.9074,52.077],[22.9021,52.0635],[22.8499,52.0656],[22.8307,52.0814],[22.7871,52.0681],[22.7539,52.095],[22.6983,52.1085],[22.6987,52.1175],[22.6481,52.0906],[22.6667,52.0795],[22.6644,52.0474],[22.6229,52.0187],[22.6083,52.037],[22.5475,52.0445],[22.5159,52.0684],[22.496,52.069],[22.4349,52.0188],[22.3843,52.0163],[22.3449,51.9968],[22.316,52.014],[22.3227,52.0369],[22.2975,52.0374],[22.2537,52.0045],[22.1519,52.0284],[22.1374,52.0062],[22.1137,52.0023],[22.0298,52.0215],[21.967,51.9888],[21.934,51.9932],[21.8803,51.971],[21.8664,51.9434],[21.89,51.9284],[21.8856,51.9119],[21.908,51.903],[21.9121,51.8865],[21.8972,51.8832],[21.8904,51.8571],[21.8453,51.8412],[21.871,51.8297],[21.9274,51.8379],[21.9529,51.7956],[21.8973,51.7688],[21.8666,51.7687],[21.8357,51.7438],[21.8708,51.7328],[21.8768,51.7117],[21.9033,51.7042],[21.8825,51.694],[21.8778,51.6766],[21.8406,51.6673],[21.8308,51.6483],[21.76,51.6404],[21.7492,51.612],[21.7267,51.6181],[21.7221,51.6374],[21.6483,51.6599],[21.6362,51.6543],[21.6401,51.6259],[21.6155,51.6176],[21.6484,51.603],[21.6556,51.5824],[21.6961,51.5701],[21.8238,51.5622],[21.8553,51.5104],[21.8488,51.4836],[21.8732,51.4749],[21.8392,51.4176],[21.8013,51.4276],[21.761,51.4013],[21.7685,51.3911],[21.7896,51.3962],[21.816,51.3716],[21.8384,51.378],[21.8537,51.3519],[21.8283,51.3393],[21.8196,51.2999],[21.7831,51.2938],[21.8229,51.2807],[21.8382,51.2876],[21.8562,51.2743],[21.8082,51.2543],[21.8166,51.2306],[21.7833,51.179],[21.7925,51.1801],[21.7849,51.1504],[21.7994,51.1348],[21.7905,51.1161],[21.7996,51.0762],[21.8264,51.047],[21.8036,51.0298],[21.8207,51.0046],[21.8129,50.9345],[21.8474,50.8617],[21.8423,50.8402],[21.8665,50.8221],[21.8754,50.7796],[21.9502,50.7716],[21.9724,50.7878],[21.9944,50.7832],[22.0521,50.8205],[22.163,50.7973],[22.1524,50.7718],[22.2008,50.7524],[22.1691,50.6889],[22.1418,50.6697],[22.2063,50.6662],[22.2325,50.6527],[22.2497,50.6206],[22.3493,50.6141],[22.4201,50.5806],[22.4653,50.5919],[22.5065,50.5842],[22.5058,50.5756],[22.5197,50.5832],[22.5362,50.5721],[22.5385,50.5498],[22.5121,50.5389],[22.5343,50.5375],[22.5288,50.5128],[22.577,50.5043],[22.5115,50.4816],[22.5862,50.4773],[22.5303,50.4471],[22.5073,50.4675],[22.5099,50.4566],[22.4972,50.4552],[22.4444,50.4621],[22.4595,50.4341],[22.4462,50.419],[22.4119,50.4234],[22.405,50.3982],[22.4372,50.3997],[22.4529,50.3886],[22.4514,50.3708],[22.5071,50.3441],[22.5656,50.3591],[22.5955,50.3487],[22.6877,50.3565],[22.6872,50.3457],[22.6103,50.3299],[22.6079,50.3108],[22.7075,50.2914],[22.7516,50.3032],[22.8905,50.3015],[23.019,50.2871],[23.1838,50.396],[23.2196,50.3875],[23.2507,50.3593],[23.3581,50.4105],[23.3876,50.4054],[23.3667,50.3938],[23.3828,50.3833],[23.3789,50.3683],[23.4351,50.3478],[23.4097,50.31],[23.47,50.2936],[23.5199,50.2955],[23.5019,50.2845],[23.5139,50.2788],[23.5089,50.2613],[23.5479,50.2518]]]}}]}</script>
+    <script>
+        // TERC: https://dziennikustaw.gov.pl/D1998096000000.pdf (art. 3)
+        const regions = [
+            ['02', 'dolnośląskie', [['Wrocław', 51.110, 17.033]], [51.10, 16.35]],
+            ['04', 'kujawsko-pomorskie', [['Bydgoszcz', 53.123, 18.008], ['Toruń', 53.010, 18.604]], [53.13, 18.55]],
+            ['06', 'lubelskie', [['Lublin', 51.246, 22.568]], [51.23, 22.88]],
+            ['08', 'lubuskie', [['Gorzów Wielkopolski', 52.731, 15.240], ['Zielona Góra', 51.939, 15.505]], [52.20, 15.29]],
+            ['10', 'łódzkie', [['Łódź', 51.759, 19.456]], [51.63, 19.14]],
+            ['12', 'małopolskie', [['Kraków', 50.061, 19.939]], [49.84, 20.38]],
+            ['14', 'mazowieckie', [['Warszawa', 52.232, 21.009]], [52.41, 21.20]],
+            ['16', 'opolskie', [['Opole', 50.668, 17.922]], [50.65, 17.87]],
+            ['18', 'podkarpackie', [['Rzeszów', 50.041, 21.999]], [49.98, 22.27]],
+            ['20', 'podlaskie', [['Białystok', 53.132, 23.168]], [53.22, 22.91]],
+            ['22', 'pomorskie', [['Gdańsk', 54.349, 18.654]], [54.14, 17.86]],
+            ['24', 'śląskie', [['Katowice', 50.259, 19.022]], [50.49, 19.01]],
+            ['26', 'świętokrzyskie', [['Kielce', 50.870, 20.629]], [50.75, 20.77]],
+            ['28', 'warmińsko-mazurskie', [['Olsztyn', 53.778, 20.480]], [53.90, 20.91]],
+            ['30', 'wielkopolskie', [['Poznań', 52.408, 16.934]], [52.25, 17.22]],
+            ['32', 'zachodniopomorskie', [['Szczecin', 53.429, 14.552]], [53.68, 15.64]]
+        ].map(([id, name, capitals, label]) => ({ id, name, capitals, label, topic: 'regions' }));
+
+        // Representative points of the parks, not their administrative seats.
+        // https://ppn.gov.pl/lista-parkow-narodowych
+        const parks = [
+            ['Babiogórski Park Narodowy', 'Babia Góra · Beskid Żywiecki', 49.579, 19.529, 'babiogorski'],
+            ['Białowieski Park Narodowy', 'Puszcza Białowieska · Podlasie', 52.754, 23.858, 'bialowieski'],
+            ['Biebrzański Park Narodowy', 'Bagna i dolina Biebrzy', 53.434, 22.682, 'biebrzanski'],
+            ['Bieszczadzki Park Narodowy', 'Bieszczady · połoniny i Tarnica', 49.103, 22.697, 'bieszczadzki'],
+            ['Drawieński Park Narodowy', 'Puszcza Drawska · doliny Drawy i Płocicznej', 53.077, 15.932, 'drawienski'],
+            ['Gorczański Park Narodowy', 'Gorce · okolice Turbacza', 49.575, 20.178, 'gorczanski'],
+            ['Kampinoski Park Narodowy', 'Puszcza Kampinoska · na zachód od Warszawy', 52.311, 20.476, 'kampinoski'],
+            ['Karkonoski Park Narodowy', 'Karkonosze · okolice Śnieżki', 50.766, 15.713, 'karkonoski'],
+            ['Magurski Park Narodowy', 'Beskid Niski · Magura Wątkowska', 49.517, 21.482, 'magurski'],
+            ['Narwiański Park Narodowy', 'Dolina Narwi · okolice Kurowa', 53.063, 22.818, 'narwianski'],
+            ['Ojcowski Park Narodowy', 'Dolina Prądnika · Jura Krakowsko-Częstochowska', 50.210, 19.831, 'ojcowski'],
+            ['Park Narodowy „Bory Tucholskie”', 'Bory Tucholskie · okolice jeziora Charzykowskiego', 53.827, 17.563, 'bory tucholskie'],
+            ['Park Narodowy Gór Stołowych', 'Góry Stołowe · Szczeliniec Wielki', 50.484, 16.339, 'gory stolowe'],
+            ['Park Narodowy „Ujście Warty”', 'Ujście Warty do Odry · okolice Słońska', 52.575, 14.746, 'ujscie warty'],
+            ['Pieniński Park Narodowy', 'Pieniny · Trzy Korony i przełom Dunajca', 49.416, 20.413, 'pieninski'],
+            ['Poleski Park Narodowy', 'Polesie Zachodnie · torfowiska i jeziora', 51.408, 23.168, 'poleski'],
+            ['Roztoczański Park Narodowy', 'Roztocze · okolice Zwierzyńca', 50.571, 22.976, 'roztoczanski'],
+            ['Słowiński Park Narodowy', 'Wybrzeże Bałtyku · Łebsko i ruchome wydmy', 54.727, 17.353, 'slowinski'],
+            ['Świętokrzyski Park Narodowy', 'Góry Świętokrzyskie · Łysogóry', 50.893, 20.972, 'swietokrzyski'],
+            ['Tatrzański Park Narodowy', 'Tatry · grzbiety nad Doliną Gąsienicową', 49.232, 20.024, 'tatrzanski'],
+            ['Wielkopolski Park Narodowy', 'Na południe od Poznania · Jezioro Góreckie', 52.267, 16.802, 'wielkopolski'],
+            ['Wigierski Park Narodowy', 'Suwalszczyzna · jezioro Wigry', 54.012, 23.078, 'wigierski'],
+            ['Woliński Park Narodowy', 'Wyspa Wolin · klif koło Międzyzdrojów', 53.950, 14.500, 'wolinski']
+        ].map(([name, description, lat, lon, short], index) => ({
+            id: 'park-' + index, name, description, places: [[null, lat, lon]], aliases: [short], topic: 'parks'
+        }));
+
+        // https://whc.unesco.org/en/statesparties/pl/
+        // Multiple points belong to the same inscription and count as one quiz item.
+        const heritage = [
+            ['29', 'Historyczne centrum Krakowa', 1978, [['Stare Miasto', 50.0617, 19.9373], ['Wawel', 50.0540, 19.9353], ['Kazimierz', 50.0517, 19.9446]], ['krakow', 'stare miasto w krakowie', 'stary krakow']],
+            ['32', 'Królewskie kopalnie soli w Wieliczce i Bochni', 1978, [['Kopalnia Soli w Wieliczce', 49.97917, 20.06389], ['Kopalnia Soli Bochnia', 49.96917, 20.41750], ['Zamek Żupny w Wieliczce', 49.98389, 20.05964]], ['wieliczka i bochnia', 'kopalnie soli w wieliczce i bochni', 'kopalnia soli w wieliczce', 'kopalnia soli w bochni', 'wieliczka', 'bochnia', 'zamek zupny']],
+            ['31', 'Auschwitz-Birkenau', 1979, [['Auschwitz I · Oświęcim', 50.02389, 19.205], ['Auschwitz II-Birkenau · Brzezinka', 50.03889, 19.175]], ['auschwitz', 'birkenau', 'oboz auschwitz birkenau', 'oswiecim'], 'Niemiecki nazistowski obóz koncentracyjny i zagłady (1940–1945).'],
+            ['33', 'Puszcza Białowieska', 1979, [['Polska część puszczy', 52.7275, 23.8992]], ['bialowieza', 'las bialowieski']],
+            ['30', 'Historyczne centrum Warszawy', 1980, [['Stare Miasto', 52.2498, 21.0123]], ['warszawa', 'stare miasto w warszawie', 'warszawska starowka']],
+            ['564', 'Stare Miasto w Zamościu', 1992, [['Zamość', 50.7173, 23.2524]], ['zamosc', 'zamosc stare miasto']],
+            ['847', 'Zamek krzyżacki w Malborku', 1997, [['Malbork', 54.0393, 19.0274]], ['zamek w malborku', 'malbork']],
+            ['835', 'Średniowieczny zespół miejski Torunia', 1997, [['Toruń', 53.0102, 18.6055]], ['torun', 'stare miasto w toruniu', 'starowka torunia']],
+            ['905', 'Kalwaria Zebrzydowska', 1999, [['Klasztor i park pielgrzymkowy', 49.8673, 19.6718]], ['kalwaria'], 'Zespół architektoniczno-krajobrazowy i park pielgrzymkowy.'],
+            ['1054', 'Kościoły Pokoju w Jaworze i Świdnicy', 2001, [['Jawor', 51.05402, 16.18947], ['Świdnica', 50.84650, 16.49181]], ['koscioly pokoju', 'kosciol pokoju', 'jawor i swidnica']],
+            ['1053', 'Drewniane kościoły południowej Małopolski', 2003, [['Binarowa', 49.750, 21.233], ['Blizne', 49.750, 21.950], ['Dębno Podhalańskie', 49.467, 20.217], ['Haczów', 49.700, 21.900], ['Lipnica Murowana', 49.667, 20.517], ['Sękowa', 49.633, 21.200]], ['drewniane koscioly', 'drewniane koscioly malopolski']],
+            ['1127', 'Park Mużakowski', 2004, [['Łęknica · polska część parku', 51.548, 14.731]], ['muzakowski', 'muskauer park', 'park muskauer']],
+            ['1165', 'Hala Stulecia we Wrocławiu', 2006, [['Wrocław', 51.1069, 17.0771]], ['hala stulecia', 'hala ludowa']],
+            ['1424', 'Drewniane cerkwie regionu karpackiego w Polsce i Ukrainie', 2013, [['Brunary Wyżne', 49.53389, 21.03222], ['Chotyniec', 49.95297, 23.00278], ['Kwiatoń', 49.50133, 21.17268], ['Owczary', 49.58861, 21.19111], ['Powroźnik', 49.36972, 20.95042], ['Radruż', 50.17640, 23.40107], ['Smolnik', 49.20964, 22.68778], ['Turzańsk', 49.36919, 22.12894]], ['drewniane cerkwie', 'cerkwie karpackie', 'drewniane cerkwie karpackie']],
+            ['1539', 'Kopalnia rud ołowiu, srebra i cynku w Tarnowskich Górach', 2017, [['Zabytkowa Kopalnia Srebra', 50.4259, 18.8543]], ['kopalnia srebra w tarnowskich gorach', 'tarnowskie gory', 'kopalnia srebra'], 'Wpis obejmuje również system gospodarowania wodami podziemnymi.'],
+            ['1599', 'Krzemionkowski region pradziejowego górnictwa krzemienia pasiastego', 2019, [['Krzemionki Opatowskie', 50.96797, 21.50231], ['Borownia', 50.92572, 21.56364], ['Korycizna', 50.91161, 21.60449], ['Gawroniec', 50.88430, 21.52889]], ['krzemionki', 'krzemionki opatowskie', 'kopalnia krzemienia pasiastego']],
+            ['1133', 'Pradawne i pierwotne lasy bukowe Karpat i innych regionów Europy', 2021, [['Pasmo Graniczne i dolina Górnej Solinki', 49.098, 22.563], ['Połonina Wetlińska i Smerek', 49.175, 22.527], ['Dolina Terebowca', 49.095, 22.722], ['Dolina Wołosatki', 49.067, 22.745]], ['buczyny bieszczadzkie', 'buczyny w bieszczadach', 'lasy bukowe karpat', 'bukowe lasy bieszczad', 'lasy bukowe w bieszczadach'], 'Polskie części wpisu znajdują się w Bieszczadzkim Parku Narodowym.'],
+            ['1715', 'Modernistyczne centrum Gdyni', 2026, [['Gdynia', 54.51936, 18.54253]], ['gdynia', 'modernizm gdynski', 'modernistyczne srodmiescie gdyni']]
+        ].map(([id, name, year, places, aliases, description]) => ({
+            id: 'unesco-' + id, name, year, places, aliases, description, topic: 'unesco',
+            source: 'https://whc.unesco.org/en/list/' + id + '/'
+        }));
+
+        const text = {
+            pl: {
+                subtitle: 'Mapa Polski', normal: 'Tryb Normalny', hard: 'Tryb Trudny', practice: 'Tryb Treningowy',
+                all: 'Wszystko', regions: 'Województwa', parks: 'Parki narodowe', unesco: 'UNESCO',
+                allInfo: '16 województw i ich stolice · 23 parki narodowe · 18 wpisów UNESCO',
+                regionsInfo: '16 województw i 18 miast pełniących funkcje stolic',
+                parksInfo: '23 parki narodowe na mapie Polski', unescoInfo: '18 wpisów na Liście światowego dziedzictwa UNESCO',
+                locateRegion: 'Wskaż właściwe województwo na mapie.',
+                locatePoint: 'Wskaż właściwy punkt na mapie lub wybierz jego literę.',
+                namePark: 'Jaki park narodowy oznaczono na mapie?', nameUnesco: 'Który wpis UNESCO oznaczono na mapie?',
+                parkSource: 'Polskie Parki Narodowe', unescoSource: 'Lista UNESCO', borders: 'Granice: GUGiK · PRG',
+                capital: 'Stolica województwa', governor: 'Siedziba wojewody', council: 'Siedziba sejmiku',
+                menu: 'Menu', next: 'Dalej', skip: 'Nie wiem', check: 'Sprawdź', hint: 'Podpowiedź',
+                answer: 'Wpisz odpowiedź…', good: 'Dobrze!', missed: 'Poprawna odpowiedź', hinted: 'Dobrze, z podpowiedzią.',
+                point: 'Punkt', complete: 'Koniec sesji', total: 'Wynik łączny', review: 'Sprawdź błędy', retry: 'Powtórz błędy',
+                choose: 'Wybierz miejsce na mapie lub z listy', year: 'Wpis w Polsce', source: 'Strona UNESCO',
+                study: 'Trening', visited: 'Poznano', name: 'Rozpoznaj miejsce'
+            },
+            en: {
+                subtitle: 'Map of Poland', normal: 'Normal Mode', hard: 'Hard Mode', practice: 'Practice Mode',
+                all: 'All topics', regions: 'Regions', parks: 'National parks', unesco: 'UNESCO',
+                allInfo: '16 regions and their capitals · 23 national parks · 18 UNESCO entries',
+                regionsInfo: '16 regions and 18 cities serving as regional capitals',
+                parksInfo: '23 national parks on the map of Poland', unescoInfo: '18 entries on the UNESCO World Heritage List',
+                locateRegion: 'Select the correct region on the map.',
+                locatePoint: 'Select the correct map pin or its letter.',
+                namePark: 'Which national park is marked on the map?', nameUnesco: 'Which UNESCO property is marked on the map?',
+                parkSource: 'Polish National Parks', unescoSource: 'UNESCO List', borders: 'Borders: GUGiK · PRG',
+                capital: 'Regional capital', governor: 'Seat of the governor', council: 'Seat of the regional assembly',
+                menu: 'Menu', next: 'Next', skip: 'I don’t know', check: 'Check', hint: 'Hint',
+                answer: 'Type your answer…', good: 'Correct!', missed: 'Correct answer', hinted: 'Correct, with a hint.',
+                point: 'Pin', complete: 'Session complete', total: 'Total score', review: 'Review mistakes', retry: 'Retry mistakes',
+                choose: 'Choose a place on the map or from the list', year: 'Inscribed in Poland', source: 'UNESCO property page',
+                study: 'Practice', visited: 'Explored', name: 'Identify the place'
+            }
+        };
+
+        const byId = id => document.getElementById(id);
+        const topicItems = { regions, parks, unesco: heritage };
+        const topics = Object.keys(topicItems);
+        const topicPickers = [byId('subject-picker'), byId('study-topics')];
+        const regionLayer = byId('region-layer');
+        const labelLayer = byId('region-labels');
+        const pointsLayer = byId('map-points');
+        const answerForm = byId('typed-answer');
+        const answerInput = byId('hard-input');
+        const panels = ['start-screen', 'quiz-modal', 'summary-screen'];
+        const mapPanel = byId('answer-panel');
+        const studyPanel = byId('study-panel');
+        const svgNS = 'http://www.w3.org/2000/svg';
+
+        let language = 'pl';
+        let selectedTopic = 'all';
+        let mode = null;
+        let studyTopic = 'regions';
+        let studyItem = null;
+        let studied = new Set();
+        let questions = [];
+        let questionIndex = 0;
+        let results = [];
+        let answered = false;
+        let hintUsed = false;
+        let activeOptions = [];
+        let capitalOptions = [];
+        let activeQuestion = null;
+
+        function shuffled(items) {
+            const copy = [...items];
+            for (let index = copy.length - 1; index > 0; index--) {
+                const pick = Math.floor(Math.random() * (index + 1));
+                [copy[index], copy[pick]] = [copy[pick], copy[index]];
+            }
+            return copy;
+        }
+
+        const t = key => text[language][key];
+
+        function button(label, className, action) {
+            const element = document.createElement('button');
+            element.type = 'button';
+            element.className = className;
+            element.textContent = label;
+            element.addEventListener('click', action);
+            return element;
+        }
+
+        function show(element, visible) {
+            element.classList.toggle('hidden', !visible);
+        }
+
+        function setOverlay(id, visible) {
+            const overlay = byId(id);
+            overlay.classList.toggle('active', visible);
+            overlay.inert = !visible;
+        }
+
+        function setLanguage(open) {
+            byId('lang-morph').classList.toggle('expanded', open);
+            byId('language-toggle').setAttribute('aria-expanded', String(open));
+            byId('language-options').inert = !open;
+        }
+
+        function updateText() {
+            document.documentElement.lang = language;
+            document.querySelectorAll('[data-text]').forEach(element => {
+                element.textContent = t(element.dataset.text);
+            });
+            answerInput.placeholder = t('answer');
+            document.querySelectorAll('[data-language]').forEach(element => {
+                element.classList.toggle('active', element.dataset.language === language);
+            });
+            updatePickers();
+            if (mode === 'practice') renderPractice();
+            else if (activeQuestion && !answered) renderQuestion(false);
+            else if (byId('summary-screen').classList.contains('active')) renderSummary();
+        }
+
+        function updatePickers() {
+            const choices = [['all', ...topics], topics];
+            topicPickers.forEach((picker, index) => {
+                const selected = index === 0 ? selectedTopic : studyTopic;
+                picker.replaceChildren(...choices[index].map(topic => {
+                    const element = button(t(topic), '', () => {
+                        if (index === 0) {
+                            selectedTopic = topic;
+                            updatePickers();
+                            topicPickers[0].querySelector('[aria-pressed="true"]').focus();
+                        } else {
+                            studyTopic = topic;
+                            studyItem = null;
+                            renderPractice();
+                            topicPickers[1].querySelector('[aria-pressed="true"]').focus();
+                        }
+                    });
+                    element.setAttribute('aria-pressed', String(topic === selected));
+                    return element;
+                }));
+            });
+            byId('subject-info').textContent = t(selectedTopic + 'Info');
+        }
+
+        // Local equirectangular projection with longitude scaled for central Poland.
+        function project(lat, lon) {
+            return [(lon - 13.8) * 93, (55.1 - lat) * 141];
+        }
+
+        function initMap() {
+            const geometry = JSON.parse(byId('region-data').textContent);
+            for (const feature of geometry.features) {
+                const region = regions.find(item => item.id === feature.properties.JPT_KOD_JE);
+                const { coordinates, type } = feature.geometry;
+                const polygons = type === 'Polygon' ? [coordinates] : coordinates;
+                const path = document.createElementNS(svgNS, 'path');
+                path.setAttribute('class', 'region-shape');
+                path.setAttribute('d', polygons.flatMap(rings => rings.map(ring => 'M' +
+                    ring.map(([lon, lat]) => project(lat, lon).map(n => n.toFixed(2)).join(',')).join('L') + 'Z')).join(''));
+                path.dataset.region = region.id;
+                path.addEventListener('click', () => chooseRegion(region));
+                path.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        chooseRegion(region);
+                    }
+                });
+                regionLayer.append(path);
+                const label = document.createElementNS(svgNS, 'text');
+                const [x, y] = project(...region.label);
+                label.setAttribute('class', 'region-name');
+                label.setAttribute('x', x);
+                label.setAttribute('y', y);
+                label.textContent = region.name;
+                labelLayer.append(label);
+            }
+        }
+
+        function regionState(interactive, named = false) {
+            labelLayer.style.display = named ? '' : 'none';
+            for (const path of regionLayer.children) {
+                const region = regions.find(item => item.id === path.dataset.region);
+                path.toggleAttribute('data-interactive', interactive);
+                path.setAttribute('tabindex', interactive ? '0' : '-1');
+                if (interactive) {
+                    path.setAttribute('role', 'button');
+                    path.setAttribute('aria-label', named ? region.name : t('regions') + ' ' + region.id);
+                } else {
+                    path.removeAttribute('role');
+                    path.removeAttribute('aria-label');
+                }
+                path.classList.remove('is-correct', 'is-wrong', 'is-done');
+                if (mode !== 'practice' && results.some(result => result.question.kind === 'region' &&
+                    result.question.item === region && result.correct)) path.classList.add('is-done');
+            }
+            byId('map-container').inert = mode === null;
+        }
+
+        function markRegion(item, className) {
+            regionLayer.querySelector('[data-region="' + item.id + '"]').classList.add(className);
+        }
+
+        function placePin(place, label, accessibleLabel, className, action) {
+            const element = button(label, 'map-point ' + className, action || (() => {}));
+            const [, lat, lon] = place;
+            const [x, y] = project(lat, lon);
+            element.setAttribute('aria-label', accessibleLabel);
+            element.style.left = x / 10 + '%';
+            element.style.top = y / 8.8 + '%';
+            if (!action) element.disabled = true;
+            pointsLayer.append(element);
+            return element;
+        }
+
+        function drawItemPlaces(item) {
+            if (item.topic === 'regions') {
+                item.capitals.forEach(capital => placePin(capital, '◆', capital[0], 'is-correct'));
+                return;
+            }
+            item.places.forEach(place => placePin(place, '•', place[0] || item.name, 'study-point is-correct'));
+        }
+
+        function header(category, target, progress) {
+            byId('task-category').textContent = category;
+            byId('target-name').textContent = target;
+            byId('progress-counter').textContent = progress;
+        }
+
+        function menu() {
+            mode = null;
+            activeQuestion = null;
+            results = [];
+            pointsLayer.replaceChildren();
+            regionState(false);
+            panels.forEach(id => setOverlay(id, id === 'start-screen'));
+            [mapPanel, studyPanel, byId('map-footer')].forEach(element => show(element, false));
+            byId('game-bar').classList.remove('visible');
+            setLanguage(false);
+        }
+
+        function begin(nextMode, retries = null) {
+            mode = nextMode;
+            panels.forEach(id => setOverlay(id, false));
+            show(byId('map-footer'), true);
+            byId('game-bar').classList.add('visible');
+            if (mode === 'practice') {
+                activeQuestion = null;
+                studyItem = null;
+                studyTopic = selectedTopic === 'all' ? 'regions' : selectedTopic;
+                studied = new Set();
+                renderPractice();
+                return;
+            }
+
+            const playTopics = selectedTopic === 'all' ? topics : [selectedTopic];
+            questions = retries || playTopics.flatMap(topic => shuffled(topicItems[topic]).flatMap(item => {
+                if (topic !== 'regions') return [{ item, kind: mode === 'hard' ? 'name' : 'point' }];
+                return [{ item, kind: 'region' }, ...item.capitals.map((capital, seat) => ({ item, kind: 'capital', capital, seat }))];
+            }));
+            results = [];
+            questionIndex = 0;
+            renderQuestion();
+        }
+
+        function chooseRegion(item) {
+            if (mode === 'practice' && studyTopic === 'regions') {
+                selectStudy(item);
+            } else if (activeQuestion?.kind === 'region' && !answered) {
+                grade(item === activeQuestion.item, item);
+            }
+        }
+
+        function selectStudy(item) {
+            studyItem = item;
+            studied.add(item.id);
+            renderPractice();
+        }
+
+        function renderPractice() {
+            show(studyPanel, true);
+            show(mapPanel, false);
+            setOverlay('quiz-modal', false);
+            updatePickers();
+            const items = topicItems[studyTopic];
+            const visited = items.filter(item => studied.has(item.id)).length;
+            header(t('study'), t(studyTopic), visited + ' / ' + items.length);
+            regionState(studyTopic === 'regions', studyTopic === 'regions');
+            pointsLayer.replaceChildren();
+
+            if (studyTopic !== 'regions') {
+                items.forEach(item => placePin(item.places[0], '•', item.name, 'study-point', () => selectStudy(item)));
+            }
+            const list = byId('study-list');
+            list.replaceChildren(new Option(t('choose'), ''), ...items.map(item => new Option(item.name, item.id)));
+            list.value = studyItem?.id || '';
+            const details = byId('study-details');
+            details.replaceChildren();
+            if (!studyItem) return;
+
+            const title = document.createElement('strong');
+            title.textContent = studyItem.name;
+            details.append(title);
+            if (studyTopic === 'regions') {
+                markRegion(studyItem, 'is-correct');
+                studyItem.capitals.forEach((city, index) => appendParagraph(details, seatName(studyItem, index) + ' · ' + city[0]));
+            } else if (studyTopic === 'parks') {
+                appendParagraph(details, studyItem.description);
+            } else {
+                appendParagraph(details, t('year') + ' · ' + studyItem.year);
+                if (studyItem.description) appendParagraph(details, studyItem.description);
+                appendParagraph(details, studyItem.places.map(place => place[0]).join(' · '));
+                const link = document.createElement('a');
+                link.href = studyItem.source;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.textContent = t('source');
+                details.append(link);
+            }
+            drawItemPlaces(studyItem);
+        }
+
+        function appendParagraph(element, value) {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = value;
+            element.append(paragraph);
+        }
+
+        function seatName(item, index) {
+            return t(item.capitals.length === 1 ? 'capital' : index === 0 ? 'governor' : 'council');
+        }
+
+        function spacedOptions(item) {
+            const selected = [item];
+            const pool = shuffled(topicItems[item.topic].filter(candidate => candidate !== item));
+            const distance = (candidate, other) => {
+                const [, aLat, aLon] = candidate.places[0];
+                const [, bLat, bLon] = other.places[0];
+                const [aX, aY] = project(aLat, aLon);
+                const [bX, bY] = project(bLat, bLon);
+                return Math.hypot(aX - bX, aY - bY);
+            };
+            while (selected.length < 4) {
+                const separated = pool.findIndex(candidate => selected.every(other => distance(candidate, other) >= 155));
+                const index = separated < 0 ? 0 : separated;
+                selected.push(pool.splice(index, 1)[0]);
+            }
+            return shuffled(selected);
+        }
+
+        function renderQuestion(reset = true) {
+            activeQuestion = questions[questionIndex];
+            if (!activeQuestion) {
+                renderSummary();
+                return;
+            }
+
+            const { item, kind, capital, seat } = activeQuestion;
+            if (reset) {
+                answered = false;
+                hintUsed = false;
+                answerForm.reset();
+                byId('hint-button').disabled = false;
+                show(byId('hint-text'), false);
+                if (kind === 'point') activeOptions = spacedOptions(item);
+                if (kind === 'capital') {
+                    const cities = regions.filter(region => region !== item).flatMap(region => region.capitals);
+                    const regionalCities = item.capitals.filter(city => city !== capital);
+                    capitalOptions = shuffled([capital, ...regionalCities, ...shuffled(cities).slice(0, 3 - regionalCities.length)]);
+                }
+            }
+
+            show(studyPanel, false);
+            regionState(kind === 'region');
+            pointsLayer.replaceChildren();
+            show(mapPanel, kind !== 'capital');
+            setOverlay('quiz-modal', kind === 'capital');
+            byId('map-container').inert = kind === 'capital';
+            show(answerForm, mode === 'hard' && (kind === 'capital' || kind === 'name'));
+            byId(kind === 'capital' ? 'capital-form-slot' : 'name-form-slot').append(answerForm);
+            answerInput.disabled = false;
+            answerForm.querySelector('[type="submit"]').disabled = false;
+            const progress = (questionIndex + 1) + ' / ' + questions.length;
+            header(t(item.topic), kind === 'name' ? t('name') : item.name, progress);
+            for (const id of ['map-feedback', 'capital-feedback', 'next-map', 'next-capital']) show(byId(id), false);
+            for (const id of ['skip-map', 'skip-capital']) show(byId(id), true);
+            byId('point-options').replaceChildren();
+
+            if (kind === 'capital') {
+                markRegion(item, 'is-correct');
+                byId('capital-title').textContent = seatName(item, seat);
+                byId('capital-question').textContent = item.name + ' · ' + progress;
+                byId('capital-options').replaceChildren();
+                show(byId('capital-options'), mode === 'normal');
+                if (mode === 'normal') {
+                    for (const city of capitalOptions) {
+                        const option = button(city[0], 'option-bead', () => grade(city === capital, city));
+                        option.dataset.city = city[0];
+                        byId('capital-options').append(option);
+                    }
+                }
+            } else if (kind === 'region') {
+                byId('map-instruction').textContent = t('locateRegion');
+            } else if (kind === 'point') {
+                byId('map-instruction').textContent = t('locatePoint');
+                activeOptions.forEach((candidate, index) => {
+                    const letter = 'ABCD'[index];
+                    const choose = () => grade(candidate === item, candidate);
+                    const pin = placePin(candidate.places[0], letter, t('point') + ' ' + letter, 'quiz-pin', choose);
+                    pin.dataset.answer = candidate.id;
+                    const option = button(letter, 'text-button', choose);
+                    option.setAttribute('aria-label', t('point') + ' ' + letter);
+                    byId('point-options').append(option);
+                });
+            } else {
+                byId('map-instruction').textContent = t(item.topic === 'parks' ? 'namePark' : 'nameUnesco');
+                placePin(item.places[0], '◆', t('point'), 'is-correct');
+            }
+        }
+
+        function normalize(value) {
+            return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+
+        function acceptableAnswer(value) {
+            const { item, kind, capital } = activeQuestion;
+            const normalized = normalize(value);
+            if (kind === 'capital') return normalized === normalize(capital[0]) ||
+                (capital[0] === 'Gorzów Wielkopolski' && normalized === 'gorzow') ||
+                (capital[0] === 'Warszawa' && normalized === 'warsaw');
+            if (item.topic === 'parks') {
+                const removePrefix = input => normalize(input).replace(/\b(park narodowy|pn)\b/g, '').trim();
+                return [item.name, ...item.aliases].some(answer => removePrefix(answer) === removePrefix(value));
+            }
+            return [item.name, ...item.aliases].some(answer => normalize(answer) === normalized);
+        }
+
+        function grade(correct, picked = null) {
+            if (answered || !activeQuestion) return;
+            answered = true;
+            const { kind, item, capital } = activeQuestion;
+            const expected = kind === 'capital' ? capital[0] : item.name;
+            results.push({ question: activeQuestion, correct, scored: correct && !hintUsed, expected });
+            const suffix = kind === 'capital' ? 'capital' : 'map';
+            const note = byId(suffix + '-feedback');
+            const detail = kind === 'point' || kind === 'name' ? item.description || item.places.map(place => place[0]).filter(Boolean).join(' · ') : '';
+            note.textContent = (correct ? (hintUsed ? t('hinted') : t('good')) + ' ' : t('missed') + ' · ') + expected +
+                (detail ? ' — ' + detail : '');
+            note.classList.toggle('good', correct);
+            note.classList.toggle('missed', !correct);
+            show(note, true);
+            show(byId('skip-' + suffix), false);
+            show(byId('next-' + suffix), true);
+            byId('next-' + suffix).focus();
+            answerInput.disabled = true;
+            answerForm.querySelector('[type="submit"]').disabled = true;
+            byId('hint-button').disabled = true;
+
+            if (kind === 'region') {
+                regionState(false);
+                if (picked && !correct) markRegion(picked, 'is-wrong');
+                markRegion(item, 'is-correct');
+            } else if (kind === 'capital') {
+                for (const option of byId('capital-options').children) {
+                    option.disabled = true;
+                    if (option.dataset.city === expected) option.classList.add('correct');
+                    else if (picked?.[0] === option.dataset.city) option.classList.add('wrong');
+                }
+                drawItemPlaces({ ...item, capitals: [capital] });
+            } else if (kind === 'point') {
+                for (const pin of pointsLayer.children) {
+                    pin.disabled = true;
+                    if (pin.dataset.answer === item.id) pin.classList.add('is-correct');
+                    else if (pin.dataset.answer === picked?.id) pin.classList.add('is-wrong');
+                }
+                for (const option of byId('point-options').children) option.disabled = true;
+                if (item.places.length > 1) {
+                    item.places.slice(1).forEach(place => placePin(place, '•', place[0], 'study-point is-correct'));
+                }
+            } else if (item.places.length > 1) {
+                item.places.slice(1).forEach(place => placePin(place, '•', place[0], 'study-point is-correct'));
+            }
+        }
+
+        function renderSummary() {
+            activeQuestion = null;
+            setOverlay('quiz-modal', false);
+            setOverlay('summary-screen', true);
+            show(mapPanel, false);
+            show(studyPanel, false);
+            byId('map-container').inert = true;
+            const stats = byId('summary-stats');
+            stats.replaceChildren();
+            const categories = [
+                [t('regions'), result => result.question.kind === 'region'],
+                [t('capital'), result => result.question.kind === 'capital'],
+                [t('parks'), result => result.question.item.topic === 'parks'],
+                [t('unesco'), result => result.question.item.topic === 'unesco'],
+                [t('total'), () => true]
+            ];
+            categories.forEach(([name, includes]) => {
+                const entries = results.filter(includes);
+                if (!entries.length) return;
+                const row = document.createElement('p');
+                const count = document.createElement('b');
+                count.textContent = entries.filter(result => result.scored).length + ' / ' + entries.length;
+                row.append(name, count);
+                stats.append(row);
+            });
+            const misses = results.filter(result => !result.scored);
+            byId('missed-list').replaceChildren(...misses.map(result => {
+                const row = document.createElement('li');
+                const { question, expected } = result;
+                row.textContent = question.kind === 'capital'
+                    ? question.item.name + ' · ' + seatName(question.item, question.seat) + ' · ' + expected : expected;
+                return row;
+            }));
+            show(byId('missed-section'), misses.length > 0);
+            show(byId('retry'), misses.length > 0);
+        }
+
+        byId('language-toggle').addEventListener('click', () => {
+            setLanguage(true);
+            byId('language-options').querySelector('button').focus();
+        });
+        document.querySelectorAll('[data-language]').forEach(element => element.addEventListener('click', () => {
+            language = element.dataset.language;
+            setLanguage(false);
+            updateText();
+            byId('language-toggle').focus();
+        }));
+        document.addEventListener('click', event => {
+            if (!byId('lang-wrapper').contains(event.target)) setLanguage(false);
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && byId('lang-morph').classList.contains('expanded')) {
+                setLanguage(false);
+                byId('language-toggle').focus();
+            }
+        });
+
+        document.querySelectorAll('[data-mode]').forEach(element => element.addEventListener('click', () => begin(element.dataset.mode)));
+        byId('study-list').addEventListener('change', event => {
+            const item = topicItems[studyTopic].find(candidate => candidate.id === event.target.value);
+            if (item) selectStudy(item);
+        });
+        for (const area of ['map', 'capital']) {
+            byId('skip-' + area).addEventListener('click', () => grade(false));
+            byId('next-' + area).addEventListener('click', () => {
+                questionIndex++;
+                renderQuestion();
+            });
+        }
+        byId('hint-button').addEventListener('click', () => {
+            hintUsed = true;
+            const hint = activeQuestion.capital?.[0] || activeQuestion.item.name;
+            byId('hint-text').textContent = hint.replace(/(?<=\p{L})\p{L}+/gu, '…');
+            show(byId('hint-text'), true);
+            byId('hint-button').disabled = true;
+            answerInput.focus();
+        });
+        answerForm.addEventListener('submit', event => {
+            event.preventDefault();
+            if (activeQuestion && answerInput.value.trim()) grade(acceptableAnswer(answerInput.value));
+        });
+        byId('return-menu').addEventListener('click', menu);
+        byId('play-again').addEventListener('click', menu);
+        byId('retry').addEventListener('click', () => begin(mode, results.filter(result => !result.scored).map(result => result.question)));
+
+        const panelSizer = new ResizeObserver(() => {
+            const space = Math.max(mapPanel.offsetHeight, studyPanel.offsetHeight);
+            byId('map-container').style.setProperty('--map-bottom', (space ? space + 52 : 56) + 'px');
+        });
+        panelSizer.observe(mapPanel);
+        panelSizer.observe(studyPanel);
+        initMap();
+        menu();
+        updateText();
+    </script>
+    <script>
+        (() => {
+            const surfaces = document.querySelectorAll('.liquid-glass');
+            const glassSelector = '.liquid-glass, .btn, .option-bead';
+
+            function moveReflection(event) {
+                const surface = event.target.closest(glassSelector);
+                if (!surface) return;
+                const bounds = surface.getBoundingClientRect();
+                surface.style.setProperty('--glass-x', `${100 * (event.clientX - bounds.left) / bounds.width}%`);
+                surface.style.setProperty('--glass-y', `${100 * (event.clientY - bounds.top) / bounds.height}%`);
+            }
+
+            if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+                document.addEventListener('pointermove', moveReflection, { passive: true });
+                document.addEventListener('pointerdown', moveReflection, { passive: true });
+            }
+
+            // WebKit and Firefox use the CSS tint, blur and highlights.
+            if (!/\b(?:Chrome|HeadlessChrome|Chromium)\//.test(navigator.userAgent) ||
+                !CSS.supports('backdrop-filter', 'url("#glass")') ||
+                matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+
+            const namespace = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(namespace, 'svg');
+            svg.classList.add('glass-filters');
+            svg.setAttribute('aria-hidden', 'true');
+            const definitions = document.createElementNS(namespace, 'defs');
+            svg.append(definitions);
+            document.body.append(svg);
+
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            if (!context) return;
+
+            function drawLens(width, height, radiusX, radiusY, bevel) {
+                const resolution = Math.min(0.65, 256 / Math.max(width, height));
+                canvas.width = Math.ceil(width * resolution);
+                canvas.height = Math.ceil(height * resolution);
+                const image = context.createImageData(canvas.width, canvas.height);
+                const halfWidth = width / 2;
+                const halfHeight = height / 2;
+                const cornerX = halfWidth - radiusX;
+                const cornerY = halfHeight - radiusY;
+
+                for (let row = 0; row < canvas.height; row++) {
+                    const y = (row + 0.5) * height / canvas.height - halfHeight;
+                    const absY = Math.abs(y);
+                    for (let column = 0; column < canvas.width; column++) {
+                        const x = (column + 0.5) * width / canvas.width - halfWidth;
+                        const absX = Math.abs(x);
+                        let distance = halfHeight - absY;
+                        let normalX = 0;
+                        let normalY = 1;
+
+                        if (absX > cornerX && absY > cornerY && radiusX > 0 && radiusY > 0) {
+                            const a = (absX - cornerX) / radiusX;
+                            const b = (absY - cornerY) / radiusY;
+                            distance = (1 - Math.hypot(a, b)) * Math.min(radiusX, radiusY);
+                            const dx = a / radiusX;
+                            const dy = b / radiusY;
+                            const length = Math.hypot(dx, dy);
+                            normalX = dx / length;
+                            normalY = dy / length;
+                        } else if (halfWidth - absX < distance) {
+                            distance = halfWidth - absX;
+                            normalX = 1;
+                            normalY = 0;
+                        }
+
+                        // Pull pixels toward the curved rim while leaving the center clear.
+                        const edge = 1 - Math.min(1, Math.max(0, distance / bevel));
+                        const bend = 127 * edge * edge * (3 - 2 * edge);
+                        const pixel = (row * canvas.width + column) * 4;
+                        image.data[pixel] = 128 - Math.sign(x) * normalX * bend;
+                        image.data[pixel + 1] = 128 - Math.sign(y) * normalY * bend;
+                        image.data[pixel + 3] = 255;
+                    }
+                }
+                context.putImageData(image, 0, 0);
+                return canvas.toDataURL();
+            }
+
+            surfaces.forEach((surface, index) => {
+                const filter = document.createElementNS(namespace, 'filter');
+                filter.id = `glass-lens-${index}`;
+                filter.setAttribute('x', '0');
+                filter.setAttribute('y', '0');
+                filter.setAttribute('width', '100%');
+                filter.setAttribute('height', '100%');
+                filter.setAttribute('color-interpolation-filters', 'sRGB');
+                filter.innerHTML = '<feImage preserveAspectRatio="none" result="lens" />' +
+                    '<feDisplacementMap in="SourceGraphic" in2="lens" xChannelSelector="R" yChannelSelector="G" />';
+                definitions.append(filter);
+                const [image, displacement] = filter.children;
+                let previousShape = '';
+                const isCard = surface.classList.contains('card');
+
+                new ResizeObserver(([entry]) => {
+                    const { inlineSize: width, blockSize: height } = entry.borderBoxSize[0];
+                    if (width < 1 || height < 1) return;
+                    const [horizontal, vertical = horizontal] = getComputedStyle(surface).borderTopLeftRadius.split(' ');
+                    const radiusX = horizontal.endsWith('%') ? parseFloat(horizontal) * width / 100 : parseFloat(horizontal);
+                    const radiusY = vertical.endsWith('%') ? parseFloat(vertical) * height / 100 : parseFloat(vertical);
+                    const clamp = Math.min(1, width / (2 * radiusX), height / (2 * radiusY));
+                    const shape = [width, height, radiusX, radiusY].join('/');
+                    if (shape === previousShape) return;
+                    previousShape = shape;
+
+                    const bezel = Math.min(width, height, isCard ? 110 : 64) * 0.26;
+                    image.setAttribute('width', width);
+                    image.setAttribute('height', height);
+                    image.setAttribute('href', drawLens(width, height, radiusX * clamp, radiusY * clamp, bezel));
+                    displacement.setAttribute('scale', bezel * 1.65);
+                    surface.style.setProperty('--glass-lens', `url("#${filter.id}")`);
+                }).observe(surface, { box: 'border-box' });
+            });
+        })();
+    </script>
+</body>
+</html>
